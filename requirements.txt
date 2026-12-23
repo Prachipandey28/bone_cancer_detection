@@ -1,5 +1,5 @@
 flask>=3.0,<4.0
-ultralytics>=8.1
+ultralytics-opencv-headless>=8.3.242
 opencv-python-headless>=4.11.0.86
 numpy>=1.24,<3.0
 pillow>=10.0
