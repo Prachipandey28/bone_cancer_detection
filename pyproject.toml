@@ -17,6 +17,10 @@ dependencies = [
 
 [tool.uv]
 package = false
+# Prevent ultralytics from pulling GUI opencv-python (requires libGL.so.1 on Linux serverless)
+override-dependencies = [
+    "opencv-python; python_version < '0'",
+]
 
 [[tool.uv.index]]
 name = "pytorch-cpu"

@@ -37,6 +37,9 @@ load_dotenv()
 # Detect Vercel serverless environment (read-only app directory; /tmp is writable)
 IS_VERCEL = bool(os.environ.get("VERCEL"))
 if IS_VERCEL:
+    os.environ.setdefault("HOME", "/tmp")
+    os.environ.setdefault("XDG_CACHE_HOME", "/tmp/.cache")
+    os.environ.setdefault("TORCH_HOME", "/tmp/torch")
     os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/Ultralytics")
     os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
     os.environ.setdefault("ULTRALYTICS_SETTINGS", "/tmp/Ultralytics/settings.json")
@@ -53,11 +56,29 @@ try:
 except ImportError:
     requests = None
 
-from ultralytics import YOLO
-import torch
-import cv2
-import numpy as np
-from ultralytics.data.augment import classify_transforms
+try:
+    import numpy as np
+except Exception as _np_err:
+    print(f"[WARN] Could not import numpy: {_np_err}")
+    np = None
+
+try:
+    import cv2
+except Exception as _cv2_err:
+    print(f"[WARN] Could not import cv2 (will use PIL/NumPy fallback for Grad-CAM): {_cv2_err}")
+    cv2 = None
+
+torch = None
+YOLO = None
+classify_transforms = None
+_ml_import_error = None
+try:
+    import torch
+    from ultralytics import YOLO
+    from ultralytics.data.augment import classify_transforms
+except Exception as _ml_err:
+    _ml_import_error = str(_ml_err)
+    print(f"[WARN] Could not import ML stack at startup: {_ml_err}")
 
 # ── configuration ────────────────────────────────────────────────────────────
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -117,14 +138,45 @@ try:
 except OSError as e:
     print(f"[WARN] Could not create upload directory {UPLOAD_FOLDER}: {e}")
 
-# ── load model once at startup ────────────────────────────────────────────────
-print(f"[INFO] Loading model from: {MODEL_PATH}")
-try:
-    model = YOLO(MODEL_PATH, task="classify")
-    print("[INFO] Model loaded ✅")
-except Exception as e:
-    print(f"[WARN] Could not load model: {e}")
-    model = None
+# ── load model (eager locally, lazy on Vercel for fast cold starts) ───────────
+model = None
+_model_error = _ml_import_error
+
+
+def get_model():
+    global model, _model_error
+    if model is not None:
+        return model
+    if YOLO is None:
+        _model_error = _ml_import_error or "Ultralytics YOLO is not installed."
+        return None
+    if not os.path.exists(MODEL_PATH):
+        _model_error = f"Model weights not found at {MODEL_PATH}"
+        return None
+    try:
+        print(f"[INFO] Loading model from: {MODEL_PATH}")
+        model = YOLO(MODEL_PATH, task="classify")
+        _model_error = None
+        print("[INFO] Model loaded ✅")
+    except Exception as e:
+        _model_error = str(e)
+        print(f"[WARN] Could not load model: {e}")
+        model = None
+    return model
+
+
+if not IS_VERCEL:
+    get_model()
+
+
+def apply_jet_colormap(heatmap_01):
+    """Pure NumPy Jet colormap fallback when OpenCV (cv2) is unavailable."""
+    v = np.clip(heatmap_01, 0.0, 1.0)
+    r = np.clip(1.5 - np.abs(4.0 * v - 3.0), 0.0, 1.0)
+    g = np.clip(1.5 - np.abs(4.0 * v - 2.0), 0.0, 1.0)
+    b = np.clip(1.5 - np.abs(4.0 * v - 1.0), 0.0, 1.0)
+    rgb = np.stack([r, g, b], axis=-1)
+    return (rgb * 255.0).astype(np.uint8)
 
 
 # ── thread-safe Grad-CAM generator ────────────────────────────────────────────
@@ -526,8 +578,10 @@ def predict():
         return jsonify({"error": "Empty filename"}), 400
     if not allowed_file(file.filename):
         return jsonify({"error": "Unsupported file type. Use JPG, JPEG, PNG, BMP, or WEBP."}), 400
-    if model is None:
-        return jsonify({"error": "Model not loaded. Place best.pt in ./weights/"}), 503
+    active_model = get_model()
+    if active_model is None:
+        detail = f" ({_model_error})" if _model_error else ""
+        return jsonify({"error": f"Model not loaded{detail}. Place best.pt in ./weights/"}), 503
 
     # Patient metadata values
     patient_name = request.form.get("patientName", "PAT-TEMP").strip() or "PAT-TEMP"
@@ -557,7 +611,7 @@ def predict():
         # Run inference and Grad-CAM under a lock so hooks & model state stay thread-safe
         heatmap_url = None
         with model_lock:
-            results = model(pil_img, verbose=False)
+            results = active_model(pil_img, verbose=False)
             r = results[0]
 
             # Extract predictions
@@ -574,8 +628,8 @@ def predict():
 
             # Generate Grad-CAM Heatmap for the predicted class
             try:
-                if hasattr(model, "model"):
-                    py_model = model.model
+                if torch is not None and np is not None and classify_transforms is not None and hasattr(active_model, "model"):
+                    py_model = active_model.model
                     if hasattr(py_model, "model") and len(py_model.model) > 9 and hasattr(py_model.model[9], "conv"):
                         py_model.eval()
                         target_layer = py_model.model[9].conv
@@ -594,15 +648,23 @@ def predict():
                             cam_generator.release()
 
                         if heatmap is not None:
-                            img_cv = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
-                            h, w, _ = img_cv.shape
-                            heatmap_resized = cv2.resize(heatmap, (w, h))
-                            heatmap_color = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
-                            superimposed = cv2.addWeighted(img_cv, 0.65, heatmap_color, 0.35, 0)
-
                             heatmap_filename = f"gradcam_{safe_email}_{timestamp_sec}_{unique_suffix}.png"
                             heatmap_filepath = os.path.join(UPLOAD_FOLDER, heatmap_filename)
-                            cv2.imwrite(heatmap_filepath, superimposed)
+                            if cv2 is not None:
+                                img_cv = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                                h, w, _ = img_cv.shape
+                                heatmap_resized = cv2.resize(heatmap, (w, h))
+                                heatmap_color = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
+                                superimposed = cv2.addWeighted(img_cv, 0.65, heatmap_color, 0.35, 0)
+                                cv2.imwrite(heatmap_filepath, superimposed)
+                            else:
+                                img_rgb = np.array(pil_img, dtype=np.float32)
+                                h, w, _ = img_rgb.shape
+                                hm_pil = Image.fromarray(np.uint8(np.clip(heatmap, 0.0, 1.0) * 255)).resize((w, h), Image.BILINEAR)
+                                hm_01 = np.array(hm_pil, dtype=np.float32) / 255.0
+                                hm_rgb = apply_jet_colormap(hm_01).astype(np.float32)
+                                blended = np.clip(img_rgb * 0.65 + hm_rgb * 0.35, 0, 255).astype(np.uint8)
+                                Image.fromarray(blended).save(heatmap_filepath, "PNG")
                             heatmap_url = f"{UPLOAD_URL_PREFIX}/{heatmap_filename}"
                             print(f"[INFO] Grad-CAM heatmap generated: {heatmap_url}")
             except Exception as cam_err:
@@ -906,9 +968,15 @@ Maintain a strict, objective, professional medical tone. Do NOT include generic 
 
 @app.route("/health")
 def health():
+    active = model if IS_VERCEL else (model or get_model())
+    weights_exists = os.path.exists(MODEL_PATH)
     return jsonify({
         "status": "ok",
-        "model_loaded": model is not None,
+        "model_loaded": active is not None or (IS_VERCEL and weights_exists and YOLO is not None),
+        "model_initialized": active is not None,
+        "weights_present": weights_exists,
+        "cv2_available": cv2 is not None,
+        "model_error": _model_error,
         "model_path": MODEL_PATH,
     })
 
