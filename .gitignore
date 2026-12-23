@@ -1,7 +1,22 @@
+# Secrets & local data
 .env
-
-__pycache__/
-
+users.json
+users.json.bak
 static/uploads/
 
-*.pyc
+# Redundant extracted copy of weights/best.pt
+weights/archive/
+
+# Python / virtual environments
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+env/
+
+# Logs & OS files
+server.log
+*.log
+.DS_Store
+Thumbs.db

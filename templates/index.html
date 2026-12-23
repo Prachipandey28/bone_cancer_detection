@@ -1552,7 +1552,7 @@
                 </div>
 
                 <!-- Live preview image -->
-                <img id="previewImage" alt="Radiograph Visualizer preview"/>
+                <img id="previewImage" alt="Radiograph Visualizer preview" onerror="this.style.display='none'; visualizerPlaceholder.style.display='flex'; logToConsole('Stored radiograph image is unavailable on server disk.', 'amber');"/>
 
                 <!-- Actively scanning spinner screen -->
                 <div class="scan-curtain" id="loadingOverlay">
@@ -1729,7 +1729,7 @@
                                 <!-- Simulation Indicator Badge -->
                                 <div id="geminiSimulatedWarning" style="display: none; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 4px; padding: 6px; font-size: 9px; color: var(--amber); text-align: center; font-family: var(--font-main); margin-top: 4px; line-height: 1.3;">
                                     ⚠️ <strong>SIMULATION FALLBACK MODE</strong><br>
-                                    Provide the GEMINI_API_KEY environment variable on your backend server to initialize live Gemini 1.5 Flash connections.
+                                    Provide the GEMINI_API_KEY environment variable on your backend server to initialize live Gemini 2.5 Flash connections.
                                 </div>
                                 
                             </div>
@@ -1969,12 +1969,19 @@
     }
     executeTelemetryHealthCheck();
 
+    // Helper to prevent XSS when injecting dynamic values into HTML
+    function escapeHtml(str) {
+        const div = document.createElement('div');
+        div.textContent = str == null ? '' : String(str);
+        return div.innerHTML;
+    }
+
     // Logger utility function
     function logToConsole(message, type = "cyan") {
         const timeStamp = new Date().toLocaleTimeString();
         const line = document.createElement('div');
         line.className = `log-line ${type}`;
-        line.innerHTML = `<span style="color: var(--text-muted)">[${timeStamp}]</span> ${message}`;
+        line.innerHTML = `<span style="color: var(--text-muted)">[${escapeHtml(timeStamp)}]</span> ${escapeHtml(message)}`;
         consoleLogger.appendChild(line);
         consoleLogger.scrollTop = consoleLogger.scrollHeight;
     }
@@ -2001,6 +2008,13 @@
 
     // Handle uploaded file setup
     function stageRadiographFile(file) {
+        const maxBytes = 16 * 1024 * 1024;
+        if (file.size > maxBytes) {
+            errorDisplay.textContent = `FILE TOO LARGE: ${file.name} exceeds the 16 MB limit.`;
+            errorDisplay.style.display = 'block';
+            logToConsole(`Rejected oversized file: ${file.name} (${formatBytes(file.size)})`, "rose");
+            return;
+        }
         activeFile = file;
         
         fileInfoText.textContent = `${file.name} (${formatBytes(file.size)})`;
@@ -2119,7 +2133,10 @@
             });
 
             await sleep(300);
-            const data = await response.json();
+            const contentType = response.headers.get('content-type') || '';
+            const data = contentType.includes('application/json')
+                ? await response.json()
+                : { error: `Server returned HTTP ${response.status}. Please check server logs.` };
             
             if (!response.ok || data.error) {
                 throw new Error(data.error || "Radiology telemetry prediction execution failed.");
@@ -2341,7 +2358,10 @@
                 },
                 body: JSON.stringify(payload)
             });
-            const data = await response.json();
+            const contentType = response.headers.get('content-type') || '';
+            const data = contentType.includes('application/json')
+                ? await response.json()
+                : { error: `Server returned HTTP ${response.status}.` };
             
             if (!response.ok || data.error) {
                 throw new Error(data.error || "Failed to retrieve Gemini insights.");
@@ -2358,7 +2378,8 @@
             
             const placeholderText = document.getElementById('geminiPlaceholderText');
             if (placeholderText) {
-                placeholderText.innerHTML = `<span style="color: var(--rose);">Gemini Consultation Failed: ${err.message}</span>`;
+                placeholderText.textContent = `Gemini Consultation Failed: ${err.message}`;
+                placeholderText.style.color = 'var(--rose)';
             }
             if (btnTriggerGemini) {
                 btnTriggerGemini.style.display = 'block';
@@ -2432,16 +2453,25 @@
             `;
         }
 
-        const predictionLabel = data.prediction.toLowerCase();
+        const confidenceNum = Number(data.confidence || 0);
+        const predictionLabel = String(data.prediction || '').toLowerCase();
         const isMalignant = predictionLabel === 'cancer';
+        
+        // Keep currentScanData synced for both fresh scans and archived reviews
+        currentScanData = {
+            prediction: data.prediction,
+            confidence: confidenceNum,
+            class_probabilities: data.class_probabilities || {},
+            case_id: data.case_id || currentCaseId
+        };
         
         // Update Verdict Banner Styles
         if (isMalignant) {
             verdictBanner.className = 'verdict-banner cancer';
             verdictIcon.textContent = '⚠️';
             verdictHeadline.textContent = 'MALIGNANT PATTERN DETECTED';
-            verdictSubText.textContent = `High density osteolytic/bone-destruction signatures recognized at ${data.confidence.toFixed(1)}% confidence.`;
-            logToConsole(`AI Scan Completed. MALIGNANCY DETECTED (${data.confidence.toFixed(1)}% confidence). Alerting oncology channels. ⚠️`, "rose");
+            verdictSubText.textContent = `High density osteolytic/bone-destruction signatures recognized at ${confidenceNum.toFixed(1)}% confidence.`;
+            logToConsole(`AI Scan Completed. MALIGNANCY DETECTED (${confidenceNum.toFixed(1)}% confidence). Alerting oncology channels. ⚠️`, "rose");
             
             // Speak Malignant telemetry
             speakClinicalTelemetry(
@@ -2450,7 +2480,7 @@
             );
             
             // Trigger emergency warning pulse and audio ping if confidence is high (>= 60%)
-            if (data.confidence >= 60.0) {
+            if (confidenceNum >= 60.0) {
                 triggerEmergencyAlert();
             } else {
                 clearEmergencyAlert();
@@ -2459,7 +2489,7 @@
             verdictBanner.className = 'verdict-banner normal';
             verdictIcon.textContent = '✅';
             verdictHeadline.textContent = 'UNIFORM BONE STRUCTURE DETECTED';
-            verdictSubText.textContent = `Uniform cortical density and joint boundaries with no active malignancy indicators (${data.confidence.toFixed(1)}% confidence).`;
+            verdictSubText.textContent = `Uniform cortical density and joint boundaries with no active malignancy indicators (${confidenceNum.toFixed(1)}% confidence).`;
             logToConsole(`AI Scan Completed. RADIOGRAPH CLEARED. No signs of malignancy. ✅`, "emerald");
             
             // Speak Normal telemetry
@@ -2474,29 +2504,29 @@
 
 
         // Setup confidence metrics & circular indicators
-        metricConfidence.textContent = `${data.confidence.toFixed(1)}%`;
-        metricLatency.textContent = `${data.confidence > 95 ? calculatedLatency - 100 : calculatedLatency} ms`; // smooth visual offset
+        metricConfidence.textContent = `${confidenceNum.toFixed(1)}%`;
+        metricLatency.textContent = `${Math.max(1, Math.round(calculatedLatency))} ms`;
         metricRefId.textContent = patientName.value || "PAT-0000";
 
         // Radial progress calculation
         // Radius of circle is 36, circumference is 2 * pi * r = ~226.19
-        const dashOffsetValue = 226.19 - (226.19 * (data.confidence / 100));
+        const dashOffsetValue = 226.19 - (226.19 * (confidenceNum / 100));
         radialCircle.style.strokeDashoffset = dashOffsetValue;
-        radialPercent.textContent = `${Math.round(data.confidence)}%`;
+        radialPercent.textContent = `${Math.round(confidenceNum)}%`;
 
         // Verdict conditional colors for gauge
         radialCircle.className.baseVal = `circle-fill ${isMalignant ? 'cancer' : 'normal'}`;
 
         // Populate density distribution bars
         neuralDensityBars.innerHTML = '';
-        for (const [keyLabel, valProb] of Object.entries(data.class_probabilities)) {
-            const percentage = (valProb * 100).toFixed(1);
+        for (const [keyLabel, valProb] of Object.entries(data.class_probabilities || {})) {
+            const percentage = (Number(valProb || 0) * 100).toFixed(1);
             const classRef = keyLabel.toLowerCase() === 'cancer' ? 'cancer' : 'normal';
             
             const barHTML = `
                 <div class="bar-group">
                     <div class="bar-labels">
-                        <span class="bar-label-name">${keyLabel}</span>
+                        <span class="bar-label-name">${escapeHtml(keyLabel)}</span>
                         <span class="bar-label-pct">${percentage}%</span>
                     </div>
                     <div class="progress-track">
@@ -2515,7 +2545,7 @@
         const patientId = patientName.value;
         const ageGender = patientAge.value;
         
-        radiologistNotes.value = `Patient ${patientId} (${ageGender}) radiological screening of ${jointName} shows a deep neural diagnostic verdict of [${data.prediction.toUpperCase()}] at a confidence scale of ${data.confidence.toFixed(1)}%.\nObservations: `;
+        radiologistNotes.value = `Patient ${patientId} (${ageGender}) radiological screening of ${jointName} shows a deep neural diagnostic verdict of [${String(data.prediction || '').toUpperCase()}] at a confidence scale of ${confidenceNum.toFixed(1)}%.\nObservations: `;
 
         // Focus text-area
         setTimeout(() => radiologistNotes.focus(), 600);
@@ -2526,7 +2556,6 @@
             renderGeminiInsights(savedGeminiInsights, savedGeminiInsights.simulated || false);
         } else {
             currentGeminiInsights = null;
-            currentScanData = data;
             
             // Show placeholder and "Consult Gemini" trigger button, hide loading/results
             geminiLoading.style.display = 'none';
@@ -2534,6 +2563,7 @@
             
             const placeholderText = document.getElementById('geminiPlaceholderText');
             if (placeholderText) {
+                placeholderText.style.color = '';
                 placeholderText.textContent = "YOLOv8 Scan Complete. Clinical analysis ready for consult.";
             }
             
@@ -2573,7 +2603,10 @@
                     notes: notesText
                 })
             });
-            const data = await response.json();
+            const contentType = response.headers.get('content-type') || '';
+            const data = contentType.includes('application/json')
+                ? await response.json()
+                : { error: `Server returned HTTP ${response.status}.` };
             if (!response.ok || data.error) {
                 throw new Error(data.error || "Failed to commit notes.");
             }
@@ -2629,28 +2662,36 @@
                 
                 historyTableBody.innerHTML = '';
                 historyData.forEach(item => {
-                    const isCancer = item.prediction.toLowerCase() === 'cancer';
+                    const isCancer = String(item.prediction || '').toLowerCase() === 'cancer';
                     const badgeClass = isCancer ? 'badge badge-cancer' : 'badge badge-normal';
                     const formattedVerdict = isCancer ? 'Malignant' : 'Normal';
+                    const confVal = Number(item.confidence || 0).toFixed(1);
+                    const safeCaseId = escapeHtml(item.case_id);
+                    const insightsLink = item.gemini_analysis
+                        ? `<a class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(16,185,129,0.3); color: var(--emerald); text-decoration: none;" href="/case/${encodeURIComponent(item.case_id)}/insights">✨ Insights</a>`
+                        : '';
                     
                     const tr = document.createElement('tr');
                     tr.innerHTML = `
-                        <td style="font-family: var(--font-mono); color: var(--cyan); font-weight: 700; font-size: 11px;">${item.case_id}</td>
-                        <td style="color: var(--text-muted); font-size: 11px;">${item.timestamp}</td>
-                        <td style="font-weight: 600;">${item.patient_name}</td>
-                        <td>${item.patient_age}</td>
-                        <td style="color: var(--text-secondary);">${item.anatomical_site}</td>
+                        <td style="font-family: var(--font-mono); color: var(--cyan); font-weight: 700; font-size: 11px;">${safeCaseId}</td>
+                        <td style="color: var(--text-muted); font-size: 11px;">${escapeHtml(item.timestamp)}</td>
+                        <td style="font-weight: 600;">${escapeHtml(item.patient_name)}</td>
+                        <td>${escapeHtml(item.patient_age)}</td>
+                        <td style="color: var(--text-secondary);">${escapeHtml(item.anatomical_site)}</td>
                         <td><span class="${badgeClass}">${formattedVerdict}</span></td>
-                        <td style="font-family: var(--font-mono); font-weight: 700; color: ${isCancer ? 'var(--amber)' : 'var(--emerald)'};">${item.confidence.toFixed(1)}%</td>
+                        <td style="font-family: var(--font-mono); font-weight: 700; color: ${isCancer ? 'var(--amber)' : 'var(--emerald)'};">${confVal}%</td>
                         <td style="text-align: right; padding-right: 25px; white-space: nowrap;">
-                            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(0,240,255,0.2);" onclick="reviewHistoricalCase('${item.case_id}')">
+                            ${insightsLink}
+                            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(0,240,255,0.2);" data-action="review">
                                 🗂️ Review
                             </button>
-                            <button class="btn btn-outline btn-delete" style="padding: 4px 10px; font-size: 10px; margin: 0; font-family: var(--font-mono); border-color: rgba(244,63,94,0.3); color: var(--rose);" onclick="deleteHistoricalCase('${item.case_id}')">
+                            <button class="btn btn-outline btn-delete" style="padding: 4px 10px; font-size: 10px; margin: 0; font-family: var(--font-mono); border-color: rgba(244,63,94,0.3); color: var(--rose);" data-action="delete">
                                 🗑️ Delete
                             </button>
                         </td>
                     `;
+                    tr.querySelector('[data-action="review"]').addEventListener('click', () => reviewHistoricalCase(item.case_id));
+                    tr.querySelector('[data-action="delete"]').addEventListener('click', () => deleteHistoricalCase(item.case_id));
                     historyTableBody.appendChild(tr);
                 });
             }
@@ -2711,8 +2752,10 @@
             saveStatusIndicator.style.color = "var(--emerald)";
         }
         
+        // Clear staged upload file since we are viewing an archived record
+        activeFile = null;
         resetBtn.disabled = false;
-        analyzeBtn.disabled = false;
+        analyzeBtn.disabled = true;
     }
 
     async function deleteHistoricalCase(caseId) {
@@ -2728,7 +2771,10 @@
                 },
                 body: JSON.stringify({ case_id: caseId })
             });
-            const data = await response.json();
+            const contentType = response.headers.get('content-type') || '';
+            const data = contentType.includes('application/json')
+                ? await response.json()
+                : { error: `Server returned HTTP ${response.status}.` };
             
             if (!response.ok || data.error) {
                 throw new Error(data.error || "Failed to delete record.");
@@ -2892,10 +2938,13 @@
         doc.text(confidenceValue, marginX + 38, posY + 19.5);
         
         if (currentGeminiInsights) {
-            // Safety check and language selection for dual-language support in PDF
+            // jsPDF built-in Helvetica does not render Devanagari glyphs properly; use English for clean PDF output
             let activeInsights = currentGeminiInsights;
             if (currentGeminiInsights.en && currentGeminiInsights.hi) {
-                activeInsights = voiceLanguage === 'hi' ? currentGeminiInsights.hi : currentGeminiInsights.en;
+                if (voiceLanguage === 'hi') {
+                    logToConsole("Note: Exporting structured PDF in English for font compatibility. Use Print Worksheet for Hindi.", "amber");
+                }
+                activeInsights = currentGeminiInsights.en;
             }
 
             // Draw Gemini Clinical Assistant Insights on Page 1!
@@ -2905,7 +2954,7 @@
             doc.setFont('Helvetica', 'bold');
             doc.setFontSize(11);
             doc.setTextColor(11, 26, 48);
-            doc.text(voiceLanguage === 'hi' ? "✨ जेमिनी एआई क्लीनिकल असिस्टेंट इनसाइट्स" : "✨ GEMINI AI CLINICAL ASSISTANT INSIGHTS", marginX, posY);
+            doc.text("GEMINI AI CLINICAL ASSISTANT INSIGHTS", marginX, posY);
             posY += 4;
             
             doc.setDrawColor(226, 232, 240);
@@ -2917,14 +2966,14 @@
             doc.setFont('Helvetica', 'bold');
             doc.setFontSize(9.5);
             doc.setTextColor(11, 26, 48);
-            doc.text(voiceLanguage === 'hi' ? "👁️ मेडिकल ऑब्जर्वेशन (नैदानिक अवलोकन)" : "👁️ Medical Observations", marginX, posY);
+            doc.text("Medical Observations", marginX, posY);
             posY += 4;
             
             doc.setFont('Helvetica', 'normal');
             doc.setFontSize(9);
             doc.setTextColor(15, 23, 42); // slate-900
             
-            const wrappedObservations = doc.splitTextToSize(activeInsights.observations, contentWidth - 4);
+            const wrappedObservations = doc.splitTextToSize(activeInsights.observations || '', contentWidth - 4);
             doc.text(wrappedObservations, marginX + 2, posY);
             posY += (wrappedObservations.length * 4.5) + 6;
             
@@ -2932,14 +2981,14 @@
             doc.setFont('Helvetica', 'bold');
             doc.setFontSize(9.5);
             doc.setTextColor(185, 28, 28); // Amber/Reddish
-            doc.text(voiceLanguage === 'hi' ? "⚠️ महत्वपूर्ण सावधानियां" : "⚠️ Critical Precautions", marginX, posY);
+            doc.text("Critical Precautions", marginX, posY);
             posY += 4;
             
             doc.setFont('Helvetica', 'normal');
             doc.setFontSize(8.5);
             doc.setTextColor(15, 23, 42);
             
-            activeInsights.precautions.forEach(prec => {
+            (activeInsights.precautions || []).forEach(prec => {
                 // Draw a small bullet circle/square
                 doc.setFillColor(185, 28, 28);
                 doc.rect(marginX + 2, posY + 1.2, 1, 1, 'F');
@@ -2954,14 +3003,14 @@
             doc.setFont('Helvetica', 'bold');
             doc.setFontSize(9.5);
             doc.setTextColor(4, 120, 87); // Emerald/Green
-            doc.text(voiceLanguage === 'hi' ? "📋 नैदानिक सिफारिशें" : "📋 Clinical Recommendations", marginX, posY);
+            doc.text("Clinical Recommendations", marginX, posY);
             posY += 4;
             
             doc.setFont('Helvetica', 'normal');
             doc.setFontSize(8.5);
             doc.setTextColor(15, 23, 42);
             
-            activeInsights.recommendations.forEach(rec => {
+            (activeInsights.recommendations || []).forEach(rec => {
                 // Draw a small bullet circle/square
                 doc.setFillColor(4, 120, 87);
                 doc.rect(marginX + 2, posY + 1.2, 1, 1, 'F');
@@ -3232,7 +3281,10 @@
                 },
                 body: JSON.stringify(payload)
             });
-            const data = await response.json();
+            const contentType = response.headers.get('content-type') || '';
+            const data = contentType.includes('application/json')
+                ? await response.json()
+                : { error: `Server returned HTTP ${response.status}.` };
             
             aiMessageDiv.remove();
             
@@ -3256,12 +3308,12 @@
         if (!chatMessages) return;
         
         const msgDiv = document.createElement('div');
-        msgDiv.className = `chat-message ${sender}`;
+        msgDiv.className = `chat-message ${sender === 'user' ? 'user' : 'ai'}`;
         
-        const formattedText = text.replace(/\n/g, '<br>');
+        const formattedText = escapeHtml(text).replace(/\n/g, '<br>');
         msgDiv.innerHTML = `
             <div class="chat-bubble">${formattedText}</div>
-            <div class="chat-timestamp">${label}</div>
+            <div class="chat-timestamp">${escapeHtml(label)}</div>
         `;
         
         chatMessages.appendChild(msgDiv);

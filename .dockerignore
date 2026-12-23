@@ -1,0 +1,14 @@
+.git
+.gitignore
+.env
+.venv
+venv
+__pycache__
+*.pyc
+users.json
+static/uploads
+weights/archive
+scratch
+server.log
+.vscode
+.DS_Store

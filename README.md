@@ -113,33 +113,51 @@ git clone https://github.com/Prachipandey28/bone_cancer_detection.git
 cd bone_cancer_detection
 ```
 
-### 2️⃣ Install Dependencies
+### 2️⃣ Create Virtual Environment & Install Dependencies
 
 ```bash
-pip install flask ultralytics pillow
-```
-
-OR
-
-```bash
+python3 -m venv .venv
+source .venv/bin/activate   # Windows: .venv\Scripts\activate
+pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
-### 3️⃣ Add Model Weights
+### 3️⃣ Configure Environment Variables (Optional)
 
-Place your trained model inside:
+```bash
+cp .env.example .env
+```
+
+Edit `.env` to set `SECRET_KEY` and optionally `GEMINI_API_KEY` (without a key, clinical insights and chatbot run in simulation fallback mode).
+
+### 4️⃣ Add Model Weights
+
+Ensure your trained model is inside:
 
 ```
 weights/best.pt
 ```
 
-### 4️⃣ Run Application
+### 5️⃣ Run Application
 
 ```bash
 python app.py
 ```
 
-Server will start at: **http://localhost:5000**
+Server will start at: **http://127.0.0.1:8080**
+
+### Production / Live Deployment
+
+This repo includes `Procfile`, `render.yaml`, `Dockerfile`, and `.python-version` ready for live hosting (Render, Railway, Fly.io, Cloud Run, etc.):
+
+- Uses `opencv-python-headless` (fixes Linux `libGL.so.1` crashes)
+- Includes `requests` in `requirements.txt`
+- Installs CPU-only PyTorch wheels on Linux cloud builds to avoid OOM/timeouts
+- Reads `PORT` from environment variables and runs with Gunicorn:
+  ```bash
+  gunicorn app:app --bind 0.0.0.0:$PORT --workers 1 --threads 2 --timeout 120
+  ```
+- Remember to set `SECRET_KEY` (and optionally `GEMINI_API_KEY`) in your host's environment variables.
 
 ---
 
@@ -147,9 +165,18 @@ Server will start at: **http://localhost:5000**
 
 | Method | Endpoint | Description |
 |---|---|---|
-| GET | `/` | Load Frontend UI |
-| POST | `/predict` | Upload Image & Get Prediction |
-| GET | `/health` | Check Model Status |
+| GET | `/` | Load Frontend UI (requires login) |
+| GET/POST | `/login` | Sign in page & endpoint |
+| GET/POST | `/register` | Create account page & endpoint |
+| GET | `/logout` | Clear session and sign out |
+| POST | `/predict` | Upload Image & Get Prediction + Grad-CAM |
+| POST | `/gemini_analysis` | Generate bilingual clinical insights |
+| POST | `/chat` | Contextual AI Co-Pilot chat |
+| GET | `/history` | Get current user's scan history |
+| POST | `/history/notes` | Save clinician notes for a case |
+| POST | `/history/delete` | Delete a case record |
+| GET | `/case/<case_id>/insights` | Dedicated clinical insights workspace |
+| GET | `/health` | Check server & model status |
 
 ### 📤 Prediction API Example
 

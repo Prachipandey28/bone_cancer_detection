@@ -19,9 +19,14 @@ Run:
 
 import io
 import os
+import re
 import json
 import time
+import uuid
 import base64
+import secrets
+import tempfile
+import threading
 import datetime
 import traceback
 
@@ -29,10 +34,17 @@ from dotenv import load_dotenv
 load_dotenv()
 
 # Prevent Intel OpenMP duplicate library initialization crash on macOS Anaconda environments
-os.environ["KMP_DUPLICATE_LIB_OK"] = "True"
+os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "True")
 
 from flask import Flask, request, jsonify, render_template, session, redirect, url_for
-from PIL import Image
+from werkzeug.security import generate_password_hash, check_password_hash
+from PIL import Image, UnidentifiedImageError
+
+try:
+    import requests
+except ImportError:
+    requests = None
+
 from ultralytics import YOLO
 import torch
 import cv2
@@ -40,19 +52,45 @@ import numpy as np
 from ultralytics.data.augment import classify_transforms
 
 # ── configuration ────────────────────────────────────────────────────────────
-MODEL_PATH = os.environ.get("MODEL_PATH", "weights/best.pt")
-# Fallback to default weights if MODEL_PATH points to a directory or invalid path
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
+DEFAULT_MODEL_PATH = os.path.join(BASE_DIR, "weights", "best.pt")
+
+_env_model_path = os.environ.get("MODEL_PATH", "").strip()
+if _env_model_path:
+    MODEL_PATH = _env_model_path if os.path.isabs(_env_model_path) else os.path.join(BASE_DIR, _env_model_path)
+else:
+    MODEL_PATH = DEFAULT_MODEL_PATH
+
+# Fallback to default weights if MODEL_PATH points to a directory or missing path
 if not MODEL_PATH or os.path.isdir(MODEL_PATH) or not os.path.exists(MODEL_PATH):
-    MODEL_PATH = "weights/best.pt"
-UPLOAD_FOLDER = "static/uploads"
+    MODEL_PATH = DEFAULT_MODEL_PATH
+
+UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "bmp", "webp"}
 MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
-USERS_FILE = "users.json"
+USERS_FILE = os.path.join(BASE_DIR, "users.json")
+
+# Thread locks for concurrent requests under Gunicorn threads
+model_lock = threading.Lock()
+users_lock = threading.Lock()
 
 # ── app setup ─────────────────────────────────────────────────────────────────
-app = Flask(__name__)
+app = Flask(
+    __name__,
+    template_folder=os.path.join(BASE_DIR, "templates"),
+    static_folder=os.path.join(BASE_DIR, "static"),
+)
 app.config["MAX_CONTENT_LENGTH"] = MAX_CONTENT_LENGTH
-app.secret_key = "ostscan-secure-session-key-2026"
+app.config["SESSION_COOKIE_HTTPONLY"] = True
+app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "false").lower() == "true"
+
+_secret_key = os.environ.get("SECRET_KEY", "").strip()
+if not _secret_key:
+    _secret_key = secrets.token_hex(32)
+    print("[WARN] SECRET_KEY env var not set; using ephemeral key (sessions reset on restart).")
+app.secret_key = _secret_key
+
 os.makedirs(UPLOAD_FOLDER, exist_ok=True)
 
 # ── load model once at startup ────────────────────────────────────────────────
@@ -124,25 +162,98 @@ def image_to_base64(pil_img: Image.Image) -> str:
     return base64.b64encode(buf.getvalue()).decode()
 
 
-def load_users() -> dict:
-    if not os.path.exists(USERS_FILE):
-        # Create an empty file if it doesn't exist
-        save_users({})
-        return {}
+def is_password_hashed(stored: str) -> bool:
+    return isinstance(stored, str) and (
+        stored.startswith("scrypt:") or stored.startswith("pbkdf2:")
+    )
+
+
+def verify_and_upgrade_password(users: dict, email: str, candidate: str) -> bool:
+    user = users.get(email)
+    if not user:
+        return False
+    stored = user.get("password", "")
+    if not stored:
+        return False
+    if is_password_hashed(stored):
+        return check_password_hash(stored, candidate)
+    # Legacy plaintext password compatibility: verify and transparently upgrade to hash
+    if stored == candidate:
+        user["password"] = generate_password_hash(candidate)
+        save_users(users)
+        return True
+    return False
+
+
+def safe_float(value, default: float = 0.0) -> float:
     try:
-        with open(USERS_FILE, "r") as f:
-            return json.load(f)
+        return float(value)
+    except (TypeError, ValueError):
+        return default
+
+
+def load_users() -> dict:
+    with users_lock:
+        if not os.path.exists(USERS_FILE):
+            save_users_unlocked({})
+            return {}
+        try:
+            with open(USERS_FILE, "r", encoding="utf-8") as f:
+                data = json.load(f)
+                return data if isinstance(data, dict) else {}
+        except Exception as e:
+            print(f"[WARN] Could not read user database: {e}")
+            return {}
+
+
+def save_users_unlocked(users: dict):
+    dir_name = os.path.dirname(USERS_FILE) or "."
+    fd, tmp_path = tempfile.mkstemp(prefix="users_", suffix=".tmp", dir=dir_name)
+    try:
+        with os.fdopen(fd, "w", encoding="utf-8") as f:
+            json.dump(users, f, indent=4, ensure_ascii=False)
+        os.replace(tmp_path, USERS_FILE)
     except Exception as e:
-        print(f"[WARN] Could not read user database: {e}")
-        return {}
+        print(f"[WARN] Could not write user database: {e}")
+        try:
+            if os.path.exists(tmp_path):
+                os.remove(tmp_path)
+        except OSError:
+            pass
 
 
 def save_users(users: dict):
+    with users_lock:
+        save_users_unlocked(users)
+
+
+def is_valid_email(email: str) -> bool:
+    return bool(re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email))
+
+
+def cleanup_upload_file(url_path: str):
+    if not url_path or not url_path.startswith("/static/uploads/"):
+        return
+    filename = os.path.basename(url_path)
+    full_path = os.path.join(UPLOAD_FOLDER, filename)
     try:
-        with open(USERS_FILE, "w") as f:
-            json.dump(users, f, indent=4)
-    except Exception as e:
-        print(f"[WARN] Could not write user database: {e}")
+        if os.path.isfile(full_path):
+            os.remove(full_path)
+    except OSError as e:
+        print(f"[WARN] Could not remove file {full_path}: {e}")
+
+
+# ── error handlers ────────────────────────────────────────────────────────────
+@app.errorhandler(413)
+def handle_file_too_large(_error):
+    return jsonify({"error": "File is too large. Maximum allowed size is 16 MB."}), 413
+
+
+@app.errorhandler(500)
+def handle_internal_error(_error):
+    if request.path.startswith(("/predict", "/history", "/gemini_analysis", "/chat", "/health")):
+        return jsonify({"error": "Internal server error. Please try again."}), 500
+    return "Internal server error.", 500
 
 
 # ── routes ────────────────────────────────────────────────────────────────────
@@ -162,9 +273,9 @@ def login():
     if request.method == "POST":
         # Support both form data and JSON requests
         if request.is_json:
-            data = request.get_json()
-            username = data.get("username", "") # can be email or name
-            password = data.get("password", "")
+            data = request.get_json(silent=True) or {}
+            username = str(data.get("username", "")) # can be email or name
+            password = str(data.get("password", ""))
         else:
             username = request.form.get("username", "")
             password = request.form.get("password", "")
@@ -188,7 +299,7 @@ def login():
                     user_email = email_key
                     break
                     
-        if user_found and user_found.get("password") == password_query:
+        if user_found and user_email and verify_and_upgrade_password(users, user_email, password_query):
             session["logged_in"] = True
             session["username"] = user_found.get("name")
             session["email"] = user_email
@@ -212,10 +323,10 @@ def register():
     if request.method == "POST":
         # Support both form data and JSON requests
         if request.is_json:
-            data = request.get_json()
-            name = data.get("name", "")
-            email = data.get("email", "")
-            password = data.get("password", "")
+            data = request.get_json(silent=True) or {}
+            name = str(data.get("name", ""))
+            email = str(data.get("email", ""))
+            password = str(data.get("password", ""))
         else:
             name = request.form.get("name", "")
             email = request.form.get("email", "")
@@ -230,6 +341,18 @@ def register():
             if request.is_json:
                 return jsonify({"status": "error", "message": register_error}), 400
             return render_template("login.html", register_error=register_error, active_tab="register")
+
+        if not is_valid_email(email):
+            register_error = "Please enter a valid email address."
+            if request.is_json:
+                return jsonify({"status": "error", "message": register_error}), 400
+            return render_template("login.html", register_error=register_error, active_tab="register")
+
+        if len(password) < 4:
+            register_error = "Passcode must be at least 4 characters long."
+            if request.is_json:
+                return jsonify({"status": "error", "message": register_error}), 400
+            return render_template("login.html", register_error=register_error, active_tab="register")
             
         users = load_users()
         if email in users:
@@ -238,10 +361,11 @@ def register():
                 return jsonify({"status": "error", "message": register_error}), 400
             return render_template("login.html", register_error=register_error, active_tab="register")
             
-        # Register the user
+        # Register the user with a securely hashed passcode
         users[email] = {
             "name": name,
-            "password": password
+            "password": generate_password_hash(password),
+            "history": []
         }
         save_users(users)
         
@@ -282,12 +406,12 @@ def history_notes():
     if not session.get("logged_in"):
         return jsonify({"error": "Unauthorized session. Please login."}), 401
         
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Missing payload"}), 400
         
     case_id = data.get("case_id")
-    notes = data.get("notes", "").strip()
+    notes = str(data.get("notes", "")).strip()
     
     if not case_id:
         return jsonify({"error": "Case ID is required"}), 400
@@ -310,7 +434,7 @@ def history_delete():
     if not session.get("logged_in"):
         return jsonify({"error": "Unauthorized session. Please login."}), 401
         
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Missing payload"}), 400
         
@@ -323,11 +447,15 @@ def history_delete():
     
     if email in users and "history" in users[email]:
         history_list = users[email]["history"]
+        removed_records = [record for record in history_list if record["case_id"] == case_id]
         updated_history = [record for record in history_list if record["case_id"] != case_id]
         
         if len(updated_history) < len(history_list):
             users[email]["history"] = updated_history
             save_users(users)
+            for rec in removed_records:
+                cleanup_upload_file(rec.get("image_url", ""))
+                cleanup_upload_file(rec.get("heatmap_url", ""))
             return jsonify({"status": "success", "message": f"Case record {case_id} deleted successfully."})
             
     return jsonify({"error": "Case record not found."}), 404
@@ -364,94 +492,97 @@ def predict():
     if file.filename == "":
         return jsonify({"error": "Empty filename"}), 400
     if not allowed_file(file.filename):
-        return jsonify({"error": "Unsupported file type. Use JPG, PNG, or BMP."}), 400
+        return jsonify({"error": "Unsupported file type. Use JPG, JPEG, PNG, BMP, or WEBP."}), 400
     if model is None:
         return jsonify({"error": "Model not loaded. Place best.pt in ./weights/"}), 503
 
     # Patient metadata values
-    patient_name = request.form.get("patientName", "PAT-TEMP").strip()
-    patient_age = request.form.get("patientAge", "—").strip()
-    anatomical_site = request.form.get("anatomicalSite", "Other / General").strip()
+    patient_name = request.form.get("patientName", "PAT-TEMP").strip() or "PAT-TEMP"
+    patient_age = request.form.get("patientAge", "—").strip() or "—"
+    anatomical_site = request.form.get("anatomicalSite", "Other / General").strip() or "Other / General"
 
     try:
-        # Read and convert image
+        # Read and validate image
         img_bytes = file.read()
-        pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        try:
+            pil_img = Image.open(io.BytesIO(img_bytes)).convert("RGB")
+        except (UnidentifiedImageError, OSError):
+            return jsonify({"error": "Invalid or corrupted image file. Please upload a valid X-ray image."}), 400
 
-        # Save visual file to static uploads folder for persistent history
-        file_ext = file.filename.rsplit(".", 1)[1].lower() if "." in file.filename else "png"
+        # Ensure upload folder exists (important on ephemeral cloud hosts)
+        os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+
+        # Save visual file as PNG with matching .png extension and unique ID
         timestamp_sec = int(time.time())
-        safe_email = session.get("email", "anonymous").replace("@", "_").replace(".", "_")
-        filename = f"scan_{safe_email}_{timestamp_sec}.{file_ext}"
+        unique_suffix = uuid.uuid4().hex[:6]
+        safe_email = re.sub(r"[^a-zA-Z0-9_]", "_", session.get("email", "anonymous"))
+        filename = f"scan_{safe_email}_{timestamp_sec}_{unique_suffix}.png"
         filepath = os.path.join(UPLOAD_FOLDER, filename)
         pil_img.save(filepath, "PNG")
         image_url = f"/static/uploads/{filename}"
 
-        # Run inference
-        results = model(pil_img, verbose=False)
-        r = results[0]
+        # Run inference and Grad-CAM under a lock so hooks & model state stay thread-safe
+        heatmap_url = None
+        with model_lock:
+            results = model(pil_img, verbose=False)
+            r = results[0]
 
-        # Extract predictions
-        probs = r.probs
-        top1_idx = probs.top1
-        top1_label = r.names[top1_idx]
-        top1_conf = float(probs.top1conf)
+            # Extract predictions
+            probs = r.probs
+            top1_idx = int(probs.top1)
+            top1_label = r.names[top1_idx]
+            top1_conf = float(probs.top1conf)
 
-        # Build full class probability table
-        class_probs = {
-            r.names[i]: round(float(probs.data[i]), 4)
-            for i in range(len(r.names))
-        }
+            # Build full class probability table
+            class_probs = {
+                r.names[i]: round(float(probs.data[i]), 4)
+                for i in range(len(r.names))
+            }
+
+            # Generate Grad-CAM Heatmap for the predicted class
+            try:
+                if hasattr(model, "model"):
+                    py_model = model.model
+                    if hasattr(py_model, "model") and len(py_model.model) > 9 and hasattr(py_model.model[9], "conv"):
+                        py_model.eval()
+                        target_layer = py_model.model[9].conv
+
+                        transform = classify_transforms(224)
+                        img_tensor = transform(pil_img).unsqueeze(0)
+                        device = next(py_model.parameters()).device
+                        img_tensor = img_tensor.to(device)
+                        img_tensor.requires_grad = True
+
+                        cam_generator = GradCAM(py_model, target_layer)
+                        try:
+                            with torch.enable_grad():
+                                heatmap = cam_generator(img_tensor, target_class=top1_idx)
+                        finally:
+                            cam_generator.release()
+
+                        if heatmap is not None:
+                            img_cv = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
+                            h, w, _ = img_cv.shape
+                            heatmap_resized = cv2.resize(heatmap, (w, h))
+                            heatmap_color = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
+                            superimposed = cv2.addWeighted(img_cv, 0.65, heatmap_color, 0.35, 0)
+
+                            heatmap_filename = f"gradcam_{safe_email}_{timestamp_sec}_{unique_suffix}.png"
+                            heatmap_filepath = os.path.join(UPLOAD_FOLDER, heatmap_filename)
+                            cv2.imwrite(heatmap_filepath, superimposed)
+                            heatmap_url = f"/static/uploads/{heatmap_filename}"
+                            print(f"[INFO] Grad-CAM heatmap generated: {heatmap_url}")
+            except Exception as cam_err:
+                print(f"[WARN] Failed to generate Grad-CAM: {cam_err}")
+                traceback.print_exc()
 
         # Encode image for response (thumbnail)
         thumb = pil_img.copy()
         thumb.thumbnail((512, 512))
         img_b64 = image_to_base64(thumb)
 
-        # Generate Grad-CAM Heatmap
-        heatmap_url = None
-        try:
-            if hasattr(model, "model"):
-                py_model = model.model
-                if len(py_model.model) > 9 and hasattr(py_model.model[9], "conv"):
-                    target_layer = py_model.model[9].conv
-                    
-                    # Preprocess for PyTorch
-                    transform = classify_transforms(224)
-                    img_tensor = transform(pil_img).unsqueeze(0)
-                    img_tensor.requires_grad = True
-                    
-                    # Instantiate GradCAM generator
-                    cam_generator = GradCAM(py_model, target_layer)
-                    heatmap = cam_generator(img_tensor, target_class=0)  # 0 is 'cancer'
-                    cam_generator.release()
-                    
-                    if heatmap is not None:
-                        # Convert PIL to BGR OpenCV image
-                        img_cv = cv2.cvtColor(np.array(pil_img), cv2.COLOR_RGB2BGR)
-                        h, w, _ = img_cv.shape
-                        
-                        # Resize heatmap
-                        heatmap_resized = cv2.resize(heatmap, (w, h))
-                        
-                        # Create jet colormap
-                        heatmap_color = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
-                        
-                        # Superimpose original and heatmap
-                        superimposed = cv2.addWeighted(img_cv, 0.65, heatmap_color, 0.35, 0)
-                        
-                        # Save image
-                        heatmap_filename = f"gradcam_{safe_email}_{timestamp_sec}.png"
-                        heatmap_filepath = os.path.join(UPLOAD_FOLDER, heatmap_filename)
-                        cv2.imwrite(heatmap_filepath, superimposed)
-                        heatmap_url = f"/static/uploads/{heatmap_filename}"
-                        print(f"[INFO] Grad-CAM heatmap generated: {heatmap_url}")
-        except Exception as cam_err:
-            print(f"[WARN] Failed to generate Grad-CAM: {cam_err}")
-            traceback.print_exc()
-
         # Construct and log case history
-        case_id = f"SCAN-{timestamp_sec % 100000:05d}"
+        case_id = f"SCAN-{unique_suffix.upper()}"
         formatted_time = datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")
         
         history_record = {
@@ -492,7 +623,8 @@ def predict():
         return jsonify({"error": "Inference failed. Check server logs."}), 500
 
 def generate_simulated_insights(prediction, confidence, patient_name, patient_age, anatomical_site):
-    is_malignant = prediction.lower() == "cancer"
+    is_malignant = str(prediction).lower() == "cancer"
+    confidence = safe_float(confidence, 0.0)
     
     # English Simulated Data
     if is_malignant:
@@ -587,13 +719,13 @@ def gemini_analysis():
     if not session.get("logged_in"):
         return jsonify({"error": "Unauthorized session. Please login."}), 401
         
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if not data:
         return jsonify({"error": "Missing payload"}), 400
         
     case_id = data.get("case_id")
     prediction = data.get("prediction")
-    confidence = data.get("confidence")
+    confidence = safe_float(data.get("confidence"), 0.0)
     class_probabilities = data.get("class_probabilities", {})
     patient_name = data.get("patient_name", "PAT-TEMP")
     patient_age = data.get("patient_age", "—")
@@ -787,7 +919,7 @@ def generate_simulated_chat_response(query, current_scan, current_insights, lang
             return f"Hello! I am your OsteoScan AI Co-Pilot. I am statefully aware of patient {patient_ref}'s active telemetry. How can I assist you with clinical correlations, guidelines, or diagnostic next steps today?"
         elif any(w in query_lower for w in ["cancer", "malignant", "issue", "problem", "disease", "diagnosis", "verdict", "what", "find", "happen", "report", "image", "scan", "xray", "x-ray"]):
             if is_malignant:
-                return f"The active diagnostics for {patient_ref} show a MALIGNANT bone pattern at the {anatomical} with {current_scan.get('confidence', 59.8):.1f}% confidence. Key features indicate active osteolytic bone destruction and cortical thinning, requiring urgent isolation and clinical staging."
+                return f"The active diagnostics for {patient_ref} show a MALIGNANT bone pattern at the {anatomical} with {safe_float(current_scan.get('confidence'), 0.0):.1f}% confidence. Key features indicate active osteolytic bone destruction and cortical thinning, requiring urgent isolation and clinical staging."
             else:
                 return f"The active skeletal borders for {patient_ref} appear intact. Smooth joint boundaries and uniform cortical density at the {anatomical} indicate a uniform normal skeletal structure with no signs of active osteosarcoma."
         elif any(w in query_lower for w in ["precaution", "fracture", "safety", "careful", "avoid", "protect"]):
@@ -809,11 +941,11 @@ def chat():
     if not session.get("logged_in"):
         return jsonify({"error": "Unauthorized session. Please login."}), 401
         
-    data = request.get_json()
+    data = request.get_json(silent=True)
     if not data or not data.get("message"):
         return jsonify({"error": "Missing message content."}), 400
         
-    user_message = data.get("message")
+    user_message = str(data.get("message"))
     chat_history = data.get("history", [])
     current_scan = data.get("current_scan")
     current_insights = data.get("current_insights")
@@ -823,7 +955,7 @@ def chat():
     
     # System Context
     system_context = """
-You are "OsteoScan AI Co-Pilot", a senior orthopedic oncology clinical assistant chatbot designed by the Google DeepMind team.
+You are "OsteoScan AI Co-Pilot", an orthopedic oncology clinical decision-support assistant.
 Your goal is to support the radiologist or clinician in analyzing bone scans, answering their clinical, diagnostic, and pathological questions, and providing medical suggestions.
 
 Maintain a professional, helpful, objective, and empathetic clinical medical tone. 
@@ -836,15 +968,18 @@ Current Active Case Context:
 - Patient Name/Ref: {current_scan.get('patient_name', 'PAT-TEMP')}
 - Age/Gender: {current_scan.get('patient_age', '—')}
 - Anatomical Joint/Site: {current_scan.get('anatomical_site', 'General')}
-- YOLOv8 Classification Prediction: {current_scan.get('prediction', '—').upper()}
-- Staging Model Confidence: {current_scan.get('confidence', 0):.2f}%
+- YOLOv8 Classification Prediction: {str(current_scan.get('prediction', '—')).upper()}
+- Staging Model Confidence: {safe_float(current_scan.get('confidence'), 0.0):.2f}%
 """
     if current_insights:
+        active_block = current_insights
+        if isinstance(current_insights, dict) and current_insights.get("en") and current_insights.get("hi"):
+            active_block = current_insights["hi"] if active_language == "hi" else current_insights["en"]
         system_context += f"""
 Gemini Clinical Assistant Insights:
-- Observations: {current_insights.get('observations', '—')}
-- Critical Precautions: {", ".join(current_insights.get('precautions', []))}
-- Clinical Recommendations: {", ".join(current_insights.get('recommendations', []))}
+- Observations: {active_block.get('observations', '—')}
+- Critical Precautions: {", ".join(active_block.get('precautions', []))}
+- Clinical Recommendations: {", ".join(active_block.get('recommendations', []))}
 """
 
     system_context += f"""
@@ -853,16 +988,14 @@ Respond in the active selected language if possible ({'Hindi' if active_language
 
     if api_key:
         try:
-            import requests
-
             contents = []
 
-            # Append history in Gemini API contents format
-            for turn in chat_history:
-                role = "user" if turn["role"] == "user" else "model"
+            # Append history in Gemini API contents format (exclude the latest user message if duplicated)
+            for turn in chat_history[:-1] if chat_history and chat_history[-1].get("role") == "user" and chat_history[-1].get("text") == user_message else chat_history:
+                role = "user" if turn.get("role") == "user" else "model"
                 contents.append({
                     "role": role,
-                    "parts": [{"text": turn["text"]}]
+                    "parts": [{"text": str(turn.get("text", ""))}]
                 })
 
             contents.append({
@@ -883,15 +1016,23 @@ Respond in the active selected language if possible ({'Hindi' if active_language
                 }
             }
 
-            response = requests.post(url, json=payload, timeout=15)
+            if requests is not None:
+                response = requests.post(url, json=payload, timeout=15)
+                if response.status_code != 200:
+                    raise Exception(f"Gemini returned {response.status_code}")
+                res_json = response.json()
+            else:
+                import urllib.request
+                req_data = json.dumps(payload).encode("utf-8")
+                req = urllib.request.Request(
+                    url,
+                    data=req_data,
+                    headers={"Content-Type": "application/json"},
+                    method="POST",
+                )
+                with urllib.request.urlopen(req, timeout=15) as resp:
+                    res_json = json.loads(resp.read().decode("utf-8"))
 
-            print(f"[DEBUG] Gemini status: {response.status_code}")
-            print(f"[DEBUG] Gemini response preview: {response.text[:300]}")
-
-            if response.status_code != 200:
-                raise Exception(f"Gemini returned {response.status_code}: {response.text}")
-
-            res_json = response.json()
             ai_text = res_json["candidates"][0]["content"]["parts"][0]["text"]
 
             return jsonify({
@@ -902,7 +1043,6 @@ Respond in the active selected language if possible ({'Hindi' if active_language
 
         except Exception as e:
             print(f"[ERROR] Chat Gemini API failed: {e}")
-            traceback.print_exc()
 
     # Fallback to simulated response
     reply = generate_simulated_chat_response(user_message, current_scan, current_insights, active_language)
@@ -914,4 +1054,6 @@ Respond in the active selected language if possible ({'Hindi' if active_language
 
 # ── entry point ───────────────────────────────────────────────────────────────
 if __name__ == "__main__":
-    app.run(debug=True, host="0.0.0.0", port=8080)
+    port = int(os.environ.get("PORT", 8080))
+    debug_mode = os.environ.get("FLASK_DEBUG", "false").lower() == "true"
+    app.run(debug=debug_mode, host="0.0.0.0", port=port)

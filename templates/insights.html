@@ -557,6 +557,7 @@
 
     // Radiograph view switcher
     function setView(mode) {
+        if (!btnOriginal || !btnHeatmap) return;
         if (mode === 'original') {
             clinicalRadiograph.src = "{{ record.image_url }}";
             clinicalRadiograph.style.filter = "grayscale(1) brightness(1.05) contrast(1.1)";
@@ -587,11 +588,11 @@
         geminiModeText.style.color = rawInsights.simulated ? "var(--amber)" : "var(--emerald)";
 
         // Observations text
-        geminiObsText.textContent = dataBlock.observations;
+        geminiObsText.textContent = dataBlock.observations || '';
 
         // Precautions bullets
         geminiPrecList.innerHTML = '';
-        dataBlock.precautions.forEach(prec => {
+        (dataBlock.precautions || []).forEach(prec => {
             const li = document.createElement('li');
             li.className = 'gemini-bullet precaution';
             li.textContent = prec;
@@ -600,7 +601,7 @@
 
         // Recommendations bullets
         geminiRecList.innerHTML = '';
-        dataBlock.recommendations.forEach(rec => {
+        (dataBlock.recommendations || []).forEach(rec => {
             const li = document.createElement('li');
             li.className = 'gemini-bullet recommendation';
             li.textContent = rec;

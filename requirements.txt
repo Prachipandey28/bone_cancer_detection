@@ -1,7 +1,8 @@
-flask
-ultralytics
-opencv-python
-numpy
-pillow
-gunicorn
-python-dotenv
+flask>=3.0,<4.0
+ultralytics>=8.1
+opencv-python-headless>=4.8
+numpy>=1.24,<3.0
+pillow>=10.0
+gunicorn>=21.2
+python-dotenv>=1.0
+requests>=2.31
