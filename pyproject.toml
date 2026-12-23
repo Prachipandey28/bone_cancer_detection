@@ -1,0 +1,32 @@
+[project]
+name = "osteoscan-bone-cancer-detection"
+version = "2.4.0"
+requires-python = ">=3.11,<3.14"
+dependencies = [
+    "flask>=3.0,<4.0",
+    "ultralytics>=8.1",
+    "opencv-python-headless>=4.8",
+    "numpy>=1.24,<3.0",
+    "pillow>=10.0",
+    "gunicorn>=21.2",
+    "python-dotenv>=1.0",
+    "requests>=2.31",
+    "torch>=2.1",
+    "torchvision>=0.16",
+]
+
+[tool.uv]
+package = false
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
+[tool.uv.sources]
+torch = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
+torchvision = [
+    { index = "pytorch-cpu", marker = "sys_platform == 'linux' or sys_platform == 'win32'" },
+]
