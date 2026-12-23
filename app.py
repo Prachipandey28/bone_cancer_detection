@@ -23,6 +23,7 @@ import re
 import json
 import time
 import uuid
+import shutil
 import base64
 import secrets
 import tempfile
@@ -33,10 +34,17 @@ import traceback
 from dotenv import load_dotenv
 load_dotenv()
 
+# Detect Vercel serverless environment (read-only app directory; /tmp is writable)
+IS_VERCEL = bool(os.environ.get("VERCEL"))
+if IS_VERCEL:
+    os.environ.setdefault("YOLO_CONFIG_DIR", "/tmp/Ultralytics")
+    os.environ.setdefault("MPLCONFIGDIR", "/tmp/matplotlib")
+    os.environ.setdefault("ULTRALYTICS_SETTINGS", "/tmp/Ultralytics/settings.json")
+
 # Prevent Intel OpenMP duplicate library initialization crash on macOS Anaconda environments
 os.environ.setdefault("KMP_DUPLICATE_LIB_OK", "True")
 
-from flask import Flask, request, jsonify, render_template, session, redirect, url_for
+from flask import Flask, request, jsonify, render_template, session, redirect, url_for, send_from_directory
 from werkzeug.security import generate_password_hash, check_password_hash
 from PIL import Image, UnidentifiedImageError
 
@@ -65,10 +73,23 @@ else:
 if not MODEL_PATH or os.path.isdir(MODEL_PATH) or not os.path.exists(MODEL_PATH):
     MODEL_PATH = DEFAULT_MODEL_PATH
 
-UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
+if IS_VERCEL:
+    UPLOAD_FOLDER = "/tmp/ostscan_uploads"
+    UPLOAD_URL_PREFIX = "/uploads"
+    SEED_USERS_FILE = os.path.join(BASE_DIR, "users.json")
+    USERS_FILE = "/tmp/users.json"
+    if not os.path.exists(USERS_FILE) and os.path.exists(SEED_USERS_FILE):
+        try:
+            shutil.copyfile(SEED_USERS_FILE, USERS_FILE)
+        except OSError as e:
+            print(f"[WARN] Could not seed /tmp/users.json: {e}")
+else:
+    UPLOAD_FOLDER = os.path.join(BASE_DIR, "static", "uploads")
+    UPLOAD_URL_PREFIX = "/static/uploads"
+    USERS_FILE = os.path.join(BASE_DIR, "users.json")
+
 ALLOWED_EXTENSIONS = {"jpg", "jpeg", "png", "bmp", "webp"}
 MAX_CONTENT_LENGTH = 16 * 1024 * 1024  # 16 MB
-USERS_FILE = os.path.join(BASE_DIR, "users.json")
 
 # Thread locks for concurrent requests under Gunicorn threads
 model_lock = threading.Lock()
@@ -91,7 +112,10 @@ if not _secret_key:
     print("[WARN] SECRET_KEY env var not set; using ephemeral key (sessions reset on restart).")
 app.secret_key = _secret_key
 
-os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+try:
+    os.makedirs(UPLOAD_FOLDER, exist_ok=True)
+except OSError as e:
+    print(f"[WARN] Could not create upload directory {UPLOAD_FOLDER}: {e}")
 
 # ── load model once at startup ────────────────────────────────────────────────
 print(f"[INFO] Loading model from: {MODEL_PATH}")
@@ -232,7 +256,9 @@ def is_valid_email(email: str) -> bool:
 
 
 def cleanup_upload_file(url_path: str):
-    if not url_path or not url_path.startswith("/static/uploads/"):
+    if not url_path:
+        return
+    if not (url_path.startswith("/static/uploads/") or url_path.startswith("/uploads/")):
         return
     filename = os.path.basename(url_path)
     full_path = os.path.join(UPLOAD_FOLDER, filename)
@@ -262,6 +288,13 @@ def index():
     if not session.get("logged_in"):
         return redirect(url_for("login"))
     return render_template("index.html")
+
+
+@app.route("/uploads/<path:filename>")
+def serve_upload(filename):
+    if not session.get("logged_in"):
+        return jsonify({"error": "Unauthorized"}), 401
+    return send_from_directory(UPLOAD_FOLDER, filename)
 
 
 @app.route("/login", methods=["GET", "POST"])
@@ -519,7 +552,7 @@ def predict():
         filename = f"scan_{safe_email}_{timestamp_sec}_{unique_suffix}.png"
         filepath = os.path.join(UPLOAD_FOLDER, filename)
         pil_img.save(filepath, "PNG")
-        image_url = f"/static/uploads/{filename}"
+        image_url = f"{UPLOAD_URL_PREFIX}/{filename}"
 
         # Run inference and Grad-CAM under a lock so hooks & model state stay thread-safe
         heatmap_url = None
@@ -570,7 +603,7 @@ def predict():
                             heatmap_filename = f"gradcam_{safe_email}_{timestamp_sec}_{unique_suffix}.png"
                             heatmap_filepath = os.path.join(UPLOAD_FOLDER, heatmap_filename)
                             cv2.imwrite(heatmap_filepath, superimposed)
-                            heatmap_url = f"/static/uploads/{heatmap_filename}"
+                            heatmap_url = f"{UPLOAD_URL_PREFIX}/{heatmap_filename}"
                             print(f"[INFO] Grad-CAM heatmap generated: {heatmap_url}")
             except Exception as cam_err:
                 print(f"[WARN] Failed to generate Grad-CAM: {cam_err}")
