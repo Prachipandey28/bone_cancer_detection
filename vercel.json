@@ -1,15 +1,9 @@
 {
   "version": 2,
   "functions": {
-    "api/index.py": {
+    "app.py": {
       "maxDuration": 60,
       "includeFiles": "{weights/best.pt,templates/**,static/**}"
     }
-  },
-  "rewrites": [
-    {
-      "source": "/(.*)",
-      "destination": "/api/index"
-    }
-  ]
+  }
 }
