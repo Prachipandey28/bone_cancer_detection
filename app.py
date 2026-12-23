@@ -970,6 +970,24 @@ Maintain a strict, objective, professional medical tone. Do NOT include generic 
 def health():
     active = model if IS_VERCEL else (model or get_model())
     weights_exists = os.path.exists(MODEL_PATH)
+    diag = {}
+    if IS_VERCEL and cv2 is None:
+        try:
+            import importlib.metadata as md
+            diag["pkgs"] = sorted(
+                f"{d.metadata['Name']}=={d.version}"
+                for d in md.distributions()
+                if any(k in (d.metadata["Name"] or "").lower() for k in ("opencv", "ultralytics", "cv2"))
+            )
+            import site
+            cv2_dirs = []
+            for sp in site.getsitepackages() + [os.path.join(os.path.dirname(os.path.abspath(__file__)), "")]:
+                p = os.path.join(sp, "cv2")
+                if os.path.exists(p):
+                    cv2_dirs.append({"path": p, "entries": os.listdir(p)[:10]})
+            diag["cv2_dirs"] = cv2_dirs
+        except Exception as e:
+            diag["err"] = str(e)
     return jsonify({
         "status": "ok",
         "model_loaded": active is not None or (IS_VERCEL and weights_exists and YOLO is not None),
@@ -981,6 +999,7 @@ def health():
         "ultralytics_available": YOLO is not None,
         "model_error": _model_error,
         "model_path": MODEL_PATH,
+        "diag": diag,
     })
 
 
