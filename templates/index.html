@@ -2152,11 +2152,32 @@
             loadingOverlay.classList.remove('active');
             resetBtn.disabled = false;
 
-            // Injected results display logic
-            currentOriginalUrl = data.image_url;
-            currentHeatmapUrl = data.heatmap_url;
+            // Prefer inline base64 data URLs when present so Vercel multi-container views never lose images
+            currentOriginalUrl = data.image_b64 ? `data:image/png;base64,${data.image_b64}` : data.image_url;
+            currentHeatmapUrl = data.heatmap_b64 ? `data:image/png;base64,${data.heatmap_b64}` : (data.heatmap_url || '');
             currentCaseId = data.case_id;
+
+            const newRecord = {
+                case_id: data.case_id,
+                timestamp: data.timestamp || new Date().toISOString().replace('T', ' ').slice(0, 19),
+                patient_name: pName,
+                patient_age: pAge,
+                anatomical_site: aSite,
+                prediction: data.prediction,
+                confidence: Number(data.confidence || 0),
+                class_probabilities: data.class_probabilities || {},
+                image_url: data.image_url,
+                heatmap_url: data.heatmap_url || null,
+                image_b64: data.image_b64 || null,
+                heatmap_b64: data.heatmap_b64 || null,
+                notes: '',
+                gemini_analysis: null
+            };
+            upsertLocalCase(newRecord);
             renderClinicalResults(data, processLatencyMs);
+            newRecord.notes = radiologistNotes.value;
+            lastSavedNotes = newRecord.notes;
+            upsertLocalCase(newRecord);
             loadScanHistory(); // Auto-refresh case table logs!
 
             if (currentHeatmapUrl) {
@@ -2368,7 +2389,15 @@
             }
             
             currentGeminiInsights = data.insights;
+            if (currentCaseId) {
+                const existing = getLocalHistory().find(r => r.case_id === currentCaseId);
+                if (existing) {
+                    existing.gemini_analysis = data.insights;
+                    upsertLocalCase(existing);
+                }
+            }
             renderGeminiInsights(data.insights, data.is_simulated);
+            loadScanHistory();
             
             logToConsole(`Gemini Clinical Assistant complete. Insights successfully loaded. ${data.is_simulated ? '⚠️ [SIMULATED]' : '✅ [LIVE]'}`, "cyan");
         } catch (err) {
@@ -2578,19 +2607,87 @@
         }
     }
 
-    // --- CASE HISTORY LOGIC ---
+    // --- CASE HISTORY LOGIC (server + localStorage sync for serverless resilience) ---
+
+    const LOCAL_HISTORY_KEY = 'osteoscan_history_' + {{ session.get('email', 'anon') | tojson }};
+    const MAX_LOCAL_HISTORY = 15;
+    let lastSavedNotes = '';
+
+    function getLocalHistory() {
+        try {
+            const raw = localStorage.getItem(LOCAL_HISTORY_KEY);
+            const parsed = raw ? JSON.parse(raw) : [];
+            return Array.isArray(parsed) ? parsed : [];
+        } catch (e) {
+            return [];
+        }
+    }
+
+    function saveLocalHistory(list) {
+        try {
+            localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(list.slice(0, MAX_LOCAL_HISTORY)));
+        } catch (e) {
+            // If storage quota is tight, drop base64 blobs from older records and retry
+            try {
+                const slim = list.slice(0, MAX_LOCAL_HISTORY).map((item, idx) => (
+                    idx < 5 ? item : { ...item, image_b64: null, heatmap_b64: null }
+                ));
+                localStorage.setItem(LOCAL_HISTORY_KEY, JSON.stringify(slim));
+            } catch (err) {
+                console.warn("Could not persist local case history:", err);
+            }
+        }
+    }
+
+    function upsertLocalCase(record) {
+        if (!record || !record.case_id) return;
+        const list = getLocalHistory().filter(r => r.case_id !== record.case_id);
+        list.unshift(record);
+        saveLocalHistory(list);
+    }
+
+    function removeLocalCase(caseId) {
+        const list = getLocalHistory().filter(r => r.case_id !== caseId);
+        saveLocalHistory(list);
+    }
 
     const saveStatusIndicator = document.getElementById('saveStatusIndicator');
     let saveTimeout = null;
 
-    async function saveClinicalNotes() {
+    async function saveClinicalNotes(force = false) {
         if (!currentCaseId) return;
         
         const notesText = radiologistNotes.value;
+        if (!force && notesText === lastSavedNotes) {
+            return; // Avoid redundant saves/errors when clicking UI buttons triggers blur
+        }
+
         if (saveStatusIndicator) {
             saveStatusIndicator.textContent = "Saving... ⏳";
             saveStatusIndicator.style.color = "var(--cyan)";
         }
+
+        // Persist immediately in browser storage so notes never disappear on serverless hosts
+        const localRecord = getLocalHistory().find(r => r.case_id === currentCaseId)
+            || activeScanHistory.find(r => r.case_id === currentCaseId)
+            || null;
+        if (localRecord) {
+            localRecord.notes = notesText;
+            upsertLocalCase(localRecord);
+        }
+
+        const recordPayload = localRecord ? {
+            case_id: localRecord.case_id,
+            timestamp: localRecord.timestamp,
+            patient_name: localRecord.patient_name,
+            patient_age: localRecord.patient_age,
+            anatomical_site: localRecord.anatomical_site,
+            prediction: localRecord.prediction,
+            confidence: localRecord.confidence,
+            class_probabilities: localRecord.class_probabilities,
+            image_url: localRecord.image_url,
+            heatmap_url: localRecord.heatmap_url
+        } : null;
 
         try {
             const response = await fetch('/history/notes', {
@@ -2600,7 +2697,8 @@
                 },
                 body: JSON.stringify({
                     case_id: currentCaseId,
-                    notes: notesText
+                    notes: notesText,
+                    record: recordPayload
                 })
             });
             const contentType = response.headers.get('content-type') || '';
@@ -2610,6 +2708,7 @@
             if (!response.ok || data.error) {
                 throw new Error(data.error || "Failed to commit notes.");
             }
+            lastSavedNotes = notesText;
             if (saveStatusIndicator) {
                 saveStatusIndicator.textContent = "Saved ✅";
                 saveStatusIndicator.style.color = "var(--emerald)";
@@ -2617,11 +2716,14 @@
             loadScanHistory(); // Reload history logs table to reflect updated notes
         } catch (err) {
             console.error("Self-saving observations failed:", err);
+            lastSavedNotes = notesText;
             if (saveStatusIndicator) {
-                saveStatusIndicator.textContent = "Save failed ❌";
-                saveStatusIndicator.style.color = "var(--rose)";
+                saveStatusIndicator.textContent = localRecord ? "Saved locally ✅" : "Save failed ❌";
+                saveStatusIndicator.style.color = localRecord ? "var(--emerald)" : "var(--rose)";
             }
-            logToConsole(`Failed to sign observations: ${err.message}`, "rose");
+            if (!localRecord) {
+                logToConsole(`Failed to sign observations: ${err.message}`, "rose");
+            }
         }
     }
 
@@ -2633,70 +2735,99 @@
                 saveStatusIndicator.style.color = "var(--amber)";
             }
             clearTimeout(saveTimeout);
-            saveTimeout = setTimeout(saveClinicalNotes, 1000); // Debounce save by 1 second of inactivity
+            saveTimeout = setTimeout(() => saveClinicalNotes(false), 1000);
         });
 
         radiologistNotes.addEventListener('blur', () => {
             clearTimeout(saveTimeout);
-            saveClinicalNotes(); // Immediately save when user leaves the observations notebook
+            saveClinicalNotes(false); // Only saves if text actually changed
         });
     }
 
     async function loadScanHistory() {
+        let serverData = [];
         try {
             const response = await fetch('/history');
-            if (!response.ok) return;
-            const historyData = await response.json();
-            activeScanHistory = historyData;
-            
-            const historyEmptyState = document.getElementById('historyEmptyState');
-            const historyTableContainer = document.getElementById('historyTableContainer');
-            const historyTableBody = document.getElementById('historyTableBody');
-            
-            if (!historyData || historyData.length === 0) {
-                historyEmptyState.style.display = 'block';
-                historyTableContainer.style.display = 'none';
-            } else {
-                historyEmptyState.style.display = 'none';
-                historyTableContainer.style.display = 'block';
-                
-                historyTableBody.innerHTML = '';
-                historyData.forEach(item => {
-                    const isCancer = String(item.prediction || '').toLowerCase() === 'cancer';
-                    const badgeClass = isCancer ? 'badge badge-cancer' : 'badge badge-normal';
-                    const formattedVerdict = isCancer ? 'Malignant' : 'Normal';
-                    const confVal = Number(item.confidence || 0).toFixed(1);
-                    const safeCaseId = escapeHtml(item.case_id);
-                    const insightsLink = item.gemini_analysis
-                        ? `<a class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(16,185,129,0.3); color: var(--emerald); text-decoration: none;" href="/case/${encodeURIComponent(item.case_id)}/insights">✨ Insights</a>`
-                        : '';
-                    
-                    const tr = document.createElement('tr');
-                    tr.innerHTML = `
-                        <td style="font-family: var(--font-mono); color: var(--cyan); font-weight: 700; font-size: 11px;">${safeCaseId}</td>
-                        <td style="color: var(--text-muted); font-size: 11px;">${escapeHtml(item.timestamp)}</td>
-                        <td style="font-weight: 600;">${escapeHtml(item.patient_name)}</td>
-                        <td>${escapeHtml(item.patient_age)}</td>
-                        <td style="color: var(--text-secondary);">${escapeHtml(item.anatomical_site)}</td>
-                        <td><span class="${badgeClass}">${formattedVerdict}</span></td>
-                        <td style="font-family: var(--font-mono); font-weight: 700; color: ${isCancer ? 'var(--amber)' : 'var(--emerald)'};">${confVal}%</td>
-                        <td style="text-align: right; padding-right: 25px; white-space: nowrap;">
-                            ${insightsLink}
-                            <button class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(0,240,255,0.2);" data-action="review">
-                                🗂️ Review
-                            </button>
-                            <button class="btn btn-outline btn-delete" style="padding: 4px 10px; font-size: 10px; margin: 0; font-family: var(--font-mono); border-color: rgba(244,63,94,0.3); color: var(--rose);" data-action="delete">
-                                🗑️ Delete
-                            </button>
-                        </td>
-                    `;
-                    tr.querySelector('[data-action="review"]').addEventListener('click', () => reviewHistoricalCase(item.case_id));
-                    tr.querySelector('[data-action="delete"]').addEventListener('click', () => deleteHistoricalCase(item.case_id));
-                    historyTableBody.appendChild(tr);
-                });
+            if (response.ok) {
+                const parsed = await response.json();
+                if (Array.isArray(parsed)) serverData = parsed;
             }
         } catch (err) {
-            console.error("Could not fetch case history:", err);
+            console.error("Could not fetch server case history:", err);
+        }
+
+        // Merge server history with browser localStorage history (deduplicated by case_id)
+        const localData = getLocalHistory();
+        const mergedMap = new Map();
+        for (const item of serverData) {
+            if (item && item.case_id) mergedMap.set(item.case_id, item);
+        }
+        for (const item of localData) {
+            if (!item || !item.case_id) continue;
+            const prev = mergedMap.get(item.case_id);
+            if (prev) {
+                mergedMap.set(item.case_id, {
+                    ...prev,
+                    ...item,
+                    notes: item.notes || prev.notes || '',
+                    gemini_analysis: item.gemini_analysis || prev.gemini_analysis || null,
+                    image_b64: item.image_b64 || prev.image_b64 || null,
+                    heatmap_b64: item.heatmap_b64 || prev.heatmap_b64 || null
+                });
+            } else {
+                mergedMap.set(item.case_id, item);
+            }
+        }
+        const historyData = Array.from(mergedMap.values()).sort((a, b) =>
+            String(b.timestamp || '').localeCompare(String(a.timestamp || ''))
+        );
+        activeScanHistory = historyData;
+        
+        const historyEmptyState = document.getElementById('historyEmptyState');
+        const historyTableContainer = document.getElementById('historyTableContainer');
+        const historyTableBody = document.getElementById('historyTableBody');
+        
+        if (!historyData || historyData.length === 0) {
+            historyEmptyState.style.display = 'block';
+            historyTableContainer.style.display = 'none';
+        } else {
+            historyEmptyState.style.display = 'none';
+            historyTableContainer.style.display = 'block';
+            
+            historyTableBody.innerHTML = '';
+            historyData.forEach(item => {
+                const isCancer = String(item.prediction || '').toLowerCase() === 'cancer';
+                const badgeClass = isCancer ? 'badge badge-cancer' : 'badge badge-normal';
+                const formattedVerdict = isCancer ? 'Malignant' : 'Normal';
+                const confVal = Number(item.confidence || 0).toFixed(1);
+                const safeCaseId = escapeHtml(item.case_id);
+                const insightsLink = (item.gemini_analysis && serverData.some(s => s.case_id === item.case_id))
+                    ? `<a class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(16,185,129,0.3); color: var(--emerald); text-decoration: none;" href="/case/${encodeURIComponent(item.case_id)}/insights">✨ Insights</a>`
+                    : '';
+                
+                const tr = document.createElement('tr');
+                tr.innerHTML = `
+                    <td style="font-family: var(--font-mono); color: var(--cyan); font-weight: 700; font-size: 11px;">${safeCaseId}</td>
+                    <td style="color: var(--text-muted); font-size: 11px;">${escapeHtml(item.timestamp)}</td>
+                    <td style="font-weight: 600;">${escapeHtml(item.patient_name)}</td>
+                    <td>${escapeHtml(item.patient_age)}</td>
+                    <td style="color: var(--text-secondary);">${escapeHtml(item.anatomical_site)}</td>
+                    <td><span class="${badgeClass}">${formattedVerdict}</span></td>
+                    <td style="font-family: var(--font-mono); font-weight: 700; color: ${isCancer ? 'var(--amber)' : 'var(--emerald)'};">${confVal}%</td>
+                    <td style="text-align: right; padding-right: 25px; white-space: nowrap;">
+                        ${insightsLink}
+                        <button class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(0,240,255,0.2);" data-action="review">
+                            🗂️ Review
+                        </button>
+                        <button class="btn btn-outline btn-delete" style="padding: 4px 10px; font-size: 10px; margin: 0; font-family: var(--font-mono); border-color: rgba(244,63,94,0.3); color: var(--rose);" data-action="delete">
+                            🗑️ Delete
+                        </button>
+                    </td>
+                `;
+                tr.querySelector('[data-action="review"]').addEventListener('click', () => reviewHistoricalCase(item.case_id));
+                tr.querySelector('[data-action="delete"]').addEventListener('click', () => deleteHistoricalCase(item.case_id));
+                historyTableBody.appendChild(tr);
+            });
         }
     }
 
@@ -2714,14 +2845,14 @@
         patientAge.value = caseRecord.patient_age;
         anatomicalSite.value = caseRecord.anatomical_site;
         
-        // Setup preview radiograph
-        currentOriginalUrl = caseRecord.image_url;
-        currentHeatmapUrl = caseRecord.heatmap_url || '';
+        // Setup preview radiograph (prefer inline base64 data URL for serverless reliability)
+        currentOriginalUrl = caseRecord.image_b64 ? `data:image/png;base64,${caseRecord.image_b64}` : (caseRecord.image_url || '');
+        currentHeatmapUrl = caseRecord.heatmap_b64 ? `data:image/png;base64,${caseRecord.heatmap_b64}` : (caseRecord.heatmap_url || '');
         
         previewImage.src = currentOriginalUrl;
         previewImage.style.filter = 'brightness(1.05) contrast(1.1) grayscale(1)'; // Reset to clinical greyscale
-        previewImage.style.display = 'block';
-        visualizerPlaceholder.style.display = 'none';
+        previewImage.style.display = currentOriginalUrl ? 'block' : 'none';
+        visualizerPlaceholder.style.display = currentOriginalUrl ? 'none' : 'flex';
         laserScanner.classList.add('scanning');
         
         if (currentHeatmapUrl) {
@@ -2740,12 +2871,15 @@
         const formattedData = {
             prediction: caseRecord.prediction,
             confidence: caseRecord.confidence,
-            class_probabilities: caseRecord.class_probabilities
+            class_probabilities: caseRecord.class_probabilities,
+            case_id: caseRecord.case_id
         };
         renderClinicalResults(formattedData, 120, caseRecord.gemini_analysis);
         
         // Restore notebook notes specifically from record!
-        radiologistNotes.value = caseRecord.notes || `Patient ${caseRecord.patient_name} (${caseRecord.patient_age}) radiological screening of ${caseRecord.anatomical_site} shows a deep neural diagnostic verdict of [${caseRecord.prediction.toUpperCase()}] at a confidence scale of ${caseRecord.confidence.toFixed(1)}%.\nObservations: `;
+        const confNum = Number(caseRecord.confidence || 0).toFixed(1);
+        radiologistNotes.value = caseRecord.notes || `Patient ${caseRecord.patient_name} (${caseRecord.patient_age}) radiological screening of ${caseRecord.anatomical_site} shows a deep neural diagnostic verdict of [${String(caseRecord.prediction || '').toUpperCase()}] at a confidence scale of ${confNum}%.\nObservations: `;
+        lastSavedNotes = radiologistNotes.value;
         
         if (saveStatusIndicator) {
             saveStatusIndicator.textContent = "Saved ✅";
@@ -2763,6 +2897,7 @@
             return;
         }
         
+        removeLocalCase(caseId);
         try {
             const response = await fetch('/history/delete', {
                 method: 'POST',
@@ -2771,27 +2906,20 @@
                 },
                 body: JSON.stringify({ case_id: caseId })
             });
-            const contentType = response.headers.get('content-type') || '';
-            const data = contentType.includes('application/json')
-                ? await response.json()
-                : { error: `Server returned HTTP ${response.status}.` };
-            
-            if (!response.ok || data.error) {
-                throw new Error(data.error || "Failed to delete record.");
+            if (response.ok) {
+                logToConsole(`Case record ${caseId} deleted from database.`, "rose");
+            } else {
+                logToConsole(`Case record ${caseId} removed from local history.`, "rose");
             }
-            
-            logToConsole(`Case record ${caseId} deleted from database.`, "rose");
-            
-            // If the deleted case was currently loaded, clear visualizer!
-            if (currentCaseId === caseId) {
-                clearSelectedFile();
-            }
-            
-            loadScanHistory(); // Refresh logs table dynamically!
         } catch (err) {
-            console.error("Failed to delete case:", err);
-            logToConsole(`Failed to delete case: ${err.message}`, "rose");
+            console.warn("Server delete skipped:", err);
+            logToConsole(`Case record ${caseId} removed from local history.`, "rose");
         }
+        
+        if (currentCaseId === caseId) {
+            clearSelectedFile();
+        }
+        loadScanHistory();
     }
     window.deleteHistoricalCase = deleteHistoricalCase;
 

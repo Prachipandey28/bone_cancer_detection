@@ -510,6 +510,7 @@ def history_notes():
         
     case_id = data.get("case_id")
     notes = str(data.get("notes", "")).strip()
+    record_fallback = data.get("record")
     
     if not case_id:
         return jsonify({"error": "Case ID is required"}), 400
@@ -517,12 +518,37 @@ def history_notes():
     email = session.get("email")
     users = load_users()
     
-    if email in users and "history" in users[email]:
-        for record in users[email]["history"]:
-            if record["case_id"] == case_id:
+    if email:
+        if email not in users:
+            users[email] = {
+                "name": session.get("username", email),
+                "password": "",
+                "history": []
+            }
+        history_list = users[email].setdefault("history", [])
+        for record in history_list:
+            if record.get("case_id") == case_id:
                 record["notes"] = notes
                 save_users(users)
                 return jsonify({"status": "success", "message": "Notes saved to case history."})
+        # On ephemeral serverless containers (e.g. Vercel /tmp), restore the case record if client provides it
+        if isinstance(record_fallback, dict) and record_fallback.get("case_id") == case_id:
+            restored = {
+                "case_id": case_id,
+                "timestamp": record_fallback.get("timestamp", datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S")),
+                "patient_name": record_fallback.get("patient_name", "PAT-TEMP"),
+                "patient_age": record_fallback.get("patient_age", "—"),
+                "anatomical_site": record_fallback.get("anatomical_site", "Other / General"),
+                "prediction": record_fallback.get("prediction", ""),
+                "confidence": safe_float(record_fallback.get("confidence"), 0.0),
+                "class_probabilities": record_fallback.get("class_probabilities", {}),
+                "image_url": record_fallback.get("image_url", ""),
+                "heatmap_url": record_fallback.get("heatmap_url"),
+                "notes": notes,
+            }
+            history_list.append(restored)
+            save_users(users)
+            return jsonify({"status": "success", "message": "Notes saved to case history."})
                 
     return jsonify({"error": "Case record not found."}), 404
 
@@ -623,6 +649,7 @@ def predict():
 
         # Run inference and Grad-CAM under a lock so hooks & model state stay thread-safe
         heatmap_url = None
+        heatmap_b64 = None
         with model_lock:
             results = active_model(pil_img, verbose=False)
             r = results[0]
@@ -670,6 +697,8 @@ def predict():
                                 heatmap_color = cv2.applyColorMap(np.uint8(255 * heatmap_resized), cv2.COLORMAP_JET)
                                 superimposed = cv2.addWeighted(img_cv, 0.65, heatmap_color, 0.35, 0)
                                 cv2.imwrite(heatmap_filepath, superimposed)
+                                hm_rgb_arr = cv2.cvtColor(superimposed, cv2.COLOR_BGR2RGB)
+                                hm_thumb = Image.fromarray(hm_rgb_arr)
                             else:
                                 img_rgb = np.array(pil_img, dtype=np.float32)
                                 h, w, _ = img_rgb.shape
@@ -677,7 +706,10 @@ def predict():
                                 hm_01 = np.array(hm_pil, dtype=np.float32) / 255.0
                                 hm_rgb = apply_jet_colormap(hm_01).astype(np.float32)
                                 blended = np.clip(img_rgb * 0.65 + hm_rgb * 0.35, 0, 255).astype(np.uint8)
-                                Image.fromarray(blended).save(heatmap_filepath, "PNG")
+                                hm_thumb = Image.fromarray(blended)
+                                hm_thumb.save(heatmap_filepath, "PNG")
+                            hm_thumb.thumbnail((512, 512))
+                            heatmap_b64 = image_to_base64(hm_thumb)
                             heatmap_url = f"{UPLOAD_URL_PREFIX}/{heatmap_filename}"
                             print(f"[INFO] Grad-CAM heatmap generated: {heatmap_url}")
             except Exception as cam_err:
@@ -709,10 +741,14 @@ def predict():
 
         email = session.get("email")
         users = load_users()
-        if email in users:
-            if "history" not in users[email]:
-                users[email]["history"] = []
-            users[email]["history"].append(history_record)
+        if email:
+            if email not in users:
+                users[email] = {
+                    "name": session.get("username", email),
+                    "password": "",
+                    "history": []
+                }
+            users[email].setdefault("history", []).append(history_record)
             save_users(users)
 
         return jsonify({
@@ -720,9 +756,11 @@ def predict():
             "confidence": round(top1_conf * 100, 2),
             "class_probabilities": class_probs,
             "image_b64": img_b64,
+            "heatmap_b64": heatmap_b64,
             "image_url": image_url,
             "heatmap_url": heatmap_url,
             "case_id": case_id,
+            "timestamp": formatted_time,
             "status": "success",
         })
 
