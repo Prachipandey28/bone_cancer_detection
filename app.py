@@ -976,6 +976,9 @@ def health():
         "model_initialized": active is not None,
         "weights_present": weights_exists,
         "cv2_available": cv2 is not None,
+        "numpy_available": np is not None,
+        "torch_available": torch is not None,
+        "ultralytics_available": YOLO is not None,
         "model_error": _model_error,
         "model_path": MODEL_PATH,
     })
