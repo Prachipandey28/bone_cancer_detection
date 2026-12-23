@@ -25,6 +25,7 @@ import time
 import uuid
 import shutil
 import base64
+import hashlib
 import secrets
 import tempfile
 import threading
@@ -129,8 +130,20 @@ app.config["SESSION_COOKIE_SECURE"] = os.environ.get("SESSION_COOKIE_SECURE", "f
 
 _secret_key = os.environ.get("SECRET_KEY", "").strip()
 if not _secret_key:
-    _secret_key = secrets.token_hex(32)
-    print("[WARN] SECRET_KEY env var not set; using ephemeral key (sessions reset on restart).")
+    if IS_VERCEL:
+        # Derive a stable key across all Vercel serverless instances when SECRET_KEY isn't configured
+        _seed = "|".join([
+            os.environ.get("VERCEL_GIT_REPO_ID", ""),
+            os.environ.get("VERCEL_PROJECT_ID", ""),
+            os.environ.get("VERCEL_PROJECT_PRODUCTION_URL", ""),
+            os.environ.get("VERCEL_ENV", "production"),
+            "osteoscan-vercel-session-v1",
+        ])
+        _secret_key = hashlib.sha256(_seed.encode("utf-8")).hexdigest()
+        print("[WARN] SECRET_KEY env var not set; derived stable Vercel session key.")
+    else:
+        _secret_key = secrets.token_hex(32)
+        print("[WARN] SECRET_KEY env var not set; using ephemeral key (sessions reset on restart).")
 app.secret_key = _secret_key
 
 try:
@@ -970,24 +983,6 @@ Maintain a strict, objective, professional medical tone. Do NOT include generic 
 def health():
     active = model if IS_VERCEL else (model or get_model())
     weights_exists = os.path.exists(MODEL_PATH)
-    diag = {}
-    if IS_VERCEL and cv2 is None:
-        try:
-            import importlib.metadata as md
-            diag["pkgs"] = sorted(
-                f"{d.metadata['Name']}=={d.version}"
-                for d in md.distributions()
-                if any(k in (d.metadata["Name"] or "").lower() for k in ("opencv", "ultralytics", "cv2"))
-            )
-            import site
-            cv2_dirs = []
-            for sp in site.getsitepackages() + [os.path.join(os.path.dirname(os.path.abspath(__file__)), "")]:
-                p = os.path.join(sp, "cv2")
-                if os.path.exists(p):
-                    cv2_dirs.append({"path": p, "entries": os.listdir(p)[:10]})
-            diag["cv2_dirs"] = cv2_dirs
-        except Exception as e:
-            diag["err"] = str(e)
     return jsonify({
         "status": "ok",
         "model_loaded": active is not None or (IS_VERCEL and weights_exists and YOLO is not None),
@@ -999,7 +994,6 @@ def health():
         "ultralytics_available": YOLO is not None,
         "model_error": _model_error,
         "model_path": MODEL_PATH,
-        "diag": diag,
     })
 
 
