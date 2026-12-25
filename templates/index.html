@@ -3,42 +3,54 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>OstScan AI — Clinical Bone Radiography Diagnostic Suite</title>
-    
-    <!-- Premium Google Fonts -->
+    <title>OsteoScan AI — Clinical Bone Radiography Suite</title>
+
+    <!-- Clean Clinical Typography -->
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Orbitron:wght@500;700;900&family=Space+Grotesk:wght@400;500;600&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
 
-    <!-- jsPDF Library for Professional Reports -->
+    <!-- jsPDF Library for PDF Reports -->
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
 
     <style>
         :root {
-            --bg-darker: #03070d;
-            --bg-dark: #070e17;
-            --bg-panel: rgba(13, 25, 41, 0.7);
-            --bg-panel-hover: rgba(18, 35, 58, 0.85);
-            --border-glow: rgba(0, 240, 255, 0.15);
-            --border-glow-active: rgba(0, 240, 255, 0.4);
-            
-            /* Accents */
-            --cyan: #00f0ff;
-            --cyan-dim: #00a8b5;
-            --emerald: #10b981;
-            --emerald-bg: rgba(16, 185, 129, 0.1);
-            --rose: #f43f5e;
-            --rose-bg: rgba(244, 63, 94, 0.1);
-            --amber: #f59e0b;
-            
+            /* Surfaces */
+            --bg-page: #f8fafc;
+            --surface: #ffffff;
+            --surface-subtle: #f1f5f9;
+            --pacs-bg: #0b1120;
+            --border: #e2e8f0;
+            --border-strong: #cbd5e1;
+
+            /* Brand & Semantic Accents (mapped to legacy var names for JS compatibility) */
+            --cyan: #0284c7;
+            --cyan-hover: #0369a1;
+            --cyan-soft: #e0f2fe;
+            --emerald: #059669;
+            --emerald-bg: #ecfdf5;
+            --emerald-border: #a7f3d0;
+            --rose: #dc2626;
+            --rose-bg: #fef2f2;
+            --rose-border: #fecaca;
+            --amber: #d97706;
+            --amber-bg: #fffbeb;
+            --amber-border: #fde68a;
+
             /* Typography */
-            --font-main: 'Inter', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            --font-header: 'Space Grotesk', sans-serif;
-            --font-mono: 'Orbitron', monospace;
-            
-            --text-primary: #f1f5f9;
-            --text-secondary: #94a3b8;
-            --text-muted: #64748b;
+            --font-main: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+            --font-header: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+            --text-primary: #0f172a;
+            --text-secondary: #475569;
+            --text-muted: #94a3b8;
+
+            --radius-lg: 14px;
+            --radius-md: 10px;
+            --radius-sm: 8px;
+            --shadow-card: 0 1px 3px rgba(15, 23, 42, 0.04), 0 1px 2px rgba(15, 23, 42, 0.02);
+            --shadow-elevated: 0 10px 25px -10px rgba(15, 23, 42, 0.12);
         }
 
         * {
@@ -48,151 +60,114 @@
         }
 
         html, body {
-            background-color: var(--bg-darker);
+            background: var(--bg-page);
             color: var(--text-primary);
             font-family: var(--font-main);
             min-height: 100vh;
-            overflow-x: hidden;
+            -webkit-font-smoothing: antialiased;
         }
 
-        /* Tech Background Mesh & Scanlines */
-        body::before {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background-image: 
-                linear-gradient(rgba(0, 240, 255, 0.02) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(0, 240, 255, 0.02) 1px, transparent 1px);
-            background-size: 32px 32px;
-            pointer-events: none;
-            z-index: 1;
-        }
-
-        body::after {
-            content: '';
-            position: fixed;
-            inset: 0;
-            background: 
-                radial-gradient(circle at 10% 20%, rgba(0, 240, 255, 0.04) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(244, 63, 94, 0.03) 0%, transparent 45%),
-                radial-gradient(circle at 50% 50%, rgba(7, 14, 23, 1) 0%, rgba(3, 7, 13, 1) 100%);
-            pointer-events: none;
-            z-index: 0;
-        }
-
-        /* Glass Container Layout */
         .dashboard-container {
-            position: relative;
-            z-index: 2;
             max-width: 1440px;
             margin: 0 auto;
-            padding: 24px;
+            padding: 20px 24px 36px;
             display: flex;
             flex-direction: column;
             gap: 20px;
             min-height: 100vh;
         }
 
-        /* Top Header Navigation */
+        /* ── Top Navigation Bar ── */
         header {
             display: flex;
             align-items: center;
             justify-content: space-between;
-            padding: 16px 24px;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-glow);
-            border-radius: 12px;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            box-shadow: 0 4px 30px rgba(0, 0, 0, 0.4);
+            gap: 16px;
+            flex-wrap: wrap;
+            padding: 12px 20px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
         }
 
         .brand {
             display: flex;
             align-items: center;
-            gap: 16px;
+            gap: 12px;
         }
 
         .brand-logo {
-            position: relative;
-            width: 44px;
-            height: 44px;
-            background: rgba(0, 240, 255, 0.1);
-            border: 1px solid var(--cyan);
-            border-radius: 8px;
+            width: 38px;
+            height: 38px;
+            border-radius: 10px;
+            background: linear-gradient(135deg, #0ea5e9, #0d9488);
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 20px;
-            box-shadow: 0 0 15px rgba(0, 240, 255, 0.2);
-            overflow: hidden;
-        }
-
-        .brand-logo::after {
-            content: '';
-            position: absolute;
-            width: 100%;
-            height: 2px;
-            background: var(--cyan);
-            top: 0;
-            left: 0;
-            animation: lineMove 2s infinite linear;
-        }
-
-        @keyframes lineMove {
-            0% { top: 0; }
-            100% { top: 100%; }
+            color: #fff;
+            flex-shrink: 0;
+            box-shadow: 0 4px 12px rgba(14, 165, 233, 0.25);
         }
 
         .brand-text h1 {
             font-family: var(--font-header);
-            font-size: 20px;
+            font-size: 17px;
             font-weight: 700;
-            letter-spacing: 1px;
-            color: #fff;
+            letter-spacing: -0.02em;
+            color: var(--text-primary);
             display: flex;
             align-items: center;
             gap: 8px;
         }
 
         .brand-text h1 span {
-            color: var(--cyan);
-            font-size: 10px;
-            border: 1px solid var(--cyan);
-            padding: 1px 6px;
-            border-radius: 4px;
             font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--cyan);
+            background: var(--cyan-soft);
+            padding: 2px 7px;
+            border-radius: 999px;
             letter-spacing: 0;
         }
 
         .brand-text p {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 2px;
-            margin-top: 2px;
+            margin-top: 1px;
         }
 
         .system-status {
             display: flex;
             align-items: center;
-            gap: 24px;
+            gap: 12px;
+            flex-wrap: wrap;
         }
 
         .metric-pill {
-            display: flex;
+            display: inline-flex;
             align-items: center;
             gap: 8px;
-            font-family: var(--font-mono);
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-secondary);
-            border-left: 1px solid rgba(255, 255, 255, 0.1);
-            padding-left: 20px;
+            padding: 6px 12px;
+            border-radius: 999px;
+            background: var(--surface-subtle);
+            border: 1px solid var(--border);
         }
 
-        .metric-pill:first-child {
-            border: none;
-            padding: 0;
+        .metric-pill .stat-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            font-weight: 500;
+        }
+
+        .metric-pill .stat-value {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-primary);
         }
 
         .status-dot {
@@ -200,218 +175,254 @@
             height: 8px;
             border-radius: 50%;
             background: var(--emerald);
-            box-shadow: 0 0 10px var(--emerald);
-            animation: pulse 2.5s infinite ease-in-out;
+            box-shadow: 0 0 0 3px rgba(5, 150, 105, 0.16);
+            flex-shrink: 0;
         }
 
         .status-dot.warn {
             background: var(--amber);
-            box-shadow: 0 0 10px var(--amber);
+            box-shadow: 0 0 0 3px rgba(217, 119, 6, 0.18);
         }
 
         .status-dot.danger {
             background: var(--rose);
-            box-shadow: 0 0 10px var(--rose);
-            animation: none;
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.18);
         }
 
-        @keyframes pulse {
-            0%, 100% { opacity: 1; transform: scale(1); }
-            50% { opacity: 0.4; transform: scale(0.9); }
+        .btn-logout {
+            display: inline-flex;
+            align-items: center;
+            gap: 6px;
+            text-decoration: none;
+            font-size: 12.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            padding: 7px 13px;
+            border-radius: 8px;
+            transition: all 0.15s ease;
         }
 
-        /* 3-Column Modern Grid Layout */
+        .btn-logout:hover {
+            color: var(--rose);
+            border-color: var(--rose-border);
+            background: var(--rose-bg);
+        }
+
+        /* Subtle Clinical Alert State (calm & professional — no screen flashing) */
+        body.emergency-active .status-pill-main {
+            background: var(--rose-bg);
+            border-color: var(--rose-border);
+            color: var(--rose);
+            font-weight: 600;
+        }
+
+        body.emergency-active .status-dot {
+            background: var(--rose);
+            box-shadow: 0 0 0 3px rgba(220, 38, 38, 0.22);
+            animation: softPulse 1.6s infinite ease-in-out;
+        }
+
+        @keyframes softPulse {
+            0%, 100% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.2); opacity: 0.7; }
+        }
+
+        /* ── Main 3-Column Grid ── */
         .dashboard-grid {
             display: grid;
-            grid-template-columns: 340px 1fr 380px;
+            grid-template-columns: 310px minmax(0, 1fr) 390px;
             gap: 20px;
-            flex: 1;
+            align-items: start;
         }
 
-        @media (max-width: 1200px) {
+        @media (max-width: 1240px) {
+            .dashboard-grid {
+                grid-template-columns: 290px minmax(0, 1fr);
+            }
+            .insights-card {
+                grid-column: 1 / -1;
+            }
+        }
+
+        @media (max-width: 820px) {
+            .dashboard-container {
+                padding: 14px;
+            }
             .dashboard-grid {
                 grid-template-columns: 1fr;
             }
         }
 
-        /* Standard Glass Card styling */
+        /* ── Cards ── */
         .glass-card {
-            background: var(--bg-panel);
-            border: 1px solid var(--border-glow);
-            border-radius: 12px;
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.3);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-lg);
+            box-shadow: var(--shadow-card);
             display: flex;
             flex-direction: column;
             overflow: hidden;
-            transition: border-color 0.3s, box-shadow 0.3s;
-        }
-
-        .glass-card:hover {
-            border-color: var(--border-glow-active);
         }
 
         .card-header {
-            padding: 16px 20px;
-            border-bottom: 1px solid var(--border-glow);
+            padding: 14px 18px;
+            border-bottom: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
+            gap: 10px;
+            background: #fcfdff;
         }
 
         .card-title {
             font-family: var(--font-header);
-            font-size: 13px;
-            font-weight: 600;
-            color: #fff;
-            text-transform: uppercase;
-            letter-spacing: 1.5px;
+            font-size: 14px;
+            font-weight: 700;
+            color: var(--text-primary);
+            letter-spacing: -0.01em;
             display: flex;
             align-items: center;
             gap: 8px;
         }
 
-        .card-title::before {
-            content: '';
-            width: 6px;
-            height: 6px;
-            background: var(--cyan);
-            border-radius: 50%;
-            box-shadow: 0 0 6px var(--cyan);
-        }
-
         .card-subtitle {
             font-family: var(--font-mono);
             font-size: 10px;
-            color: var(--cyan);
-            letter-spacing: 1px;
+            font-weight: 600;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+            background: var(--surface-subtle);
+            padding: 3px 8px;
+            border-radius: 6px;
         }
 
         .card-body {
-            padding: 20px;
-            flex: 1;
+            padding: 18px;
             display: flex;
             flex-direction: column;
             gap: 16px;
         }
 
-        /* LEFT SIDEBAR: Patient Intake & Diagnostics Selection */
+        /* ── Left Sidebar: Patient Intake & Upload ── */
         .patient-form {
             display: flex;
             flex-direction: column;
             gap: 12px;
         }
 
+        .form-row {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+        }
+
         .form-group {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
         }
 
         .form-group label {
-            font-size: 11px;
+            font-size: 12px;
+            font-weight: 500;
             color: var(--text-secondary);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
         }
 
-        .form-input {
-            background: rgba(3, 7, 13, 0.6);
-            border: 1px solid var(--border-glow);
-            border-radius: 6px;
-            padding: 10px 12px;
-            color: #fff;
+        .form-input, .form-select {
+            width: 100%;
+            height: 38px;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            padding: 0 11px;
+            color: var(--text-primary);
             font-family: var(--font-main);
             font-size: 13px;
             outline: none;
-            transition: border-color 0.2s, box-shadow 0.2s;
-        }
-
-        .form-input:focus {
-            border-color: var(--cyan);
-            box-shadow: 0 0 8px rgba(0, 240, 255, 0.15);
+            transition: border-color 0.15s ease, box-shadow 0.15s ease;
         }
 
         .form-select {
-            background: rgba(3, 7, 13, 0.6);
-            border: 1px solid var(--border-glow);
-            border-radius: 6px;
-            padding: 10px 12px;
-            color: #fff;
-            font-family: var(--font-main);
-            font-size: 13px;
-            outline: none;
             cursor: pointer;
+            padding-right: 8px;
+        }
+
+        .form-input:focus, .form-select:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+        }
+
+        .divider {
+            border-bottom: 1px solid var(--border);
         }
 
         /* Drop Zone */
         .drop-zone {
-            border: 2px dashed rgba(0, 240, 255, 0.2);
-            border-radius: 8px;
+            border: 1.5px dashed var(--border-strong);
+            border-radius: var(--radius-md);
             padding: 28px 16px;
             text-align: center;
             cursor: pointer;
-            transition: all 0.3s ease;
             display: flex;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 12px;
-            background: rgba(0, 240, 255, 0.01);
+            gap: 10px;
+            background: #f8fafc;
+            transition: all 0.18s ease;
         }
 
         .drop-zone:hover, .drop-zone.drag-over {
             border-color: var(--cyan);
-            background: rgba(0, 240, 255, 0.03);
-            box-shadow: inset 0 0 15px rgba(0, 240, 255, 0.05);
+            background: #f0f9ff;
         }
 
         .drop-icon-container {
-            width: 52px;
-            height: 52px;
-            border-radius: 50%;
-            background: rgba(0, 240, 255, 0.05);
+            width: 44px;
+            height: 44px;
+            border-radius: 12px;
+            background: var(--cyan-soft);
+            color: var(--cyan);
             display: flex;
             align-items: center;
             justify-content: center;
-            color: var(--cyan);
-            font-size: 24px;
-            transition: transform 0.3s;
-            border: 1px dashed rgba(0, 240, 255, 0.3);
+            transition: transform 0.18s ease;
         }
 
         .drop-zone:hover .drop-icon-container {
-            transform: scale(1.1);
-            background: rgba(0, 240, 255, 0.1);
+            transform: translateY(-2px);
         }
 
         .drop-zone h4 {
-            font-size: 13px;
+            font-size: 13.5px;
             font-weight: 600;
-            color: #fff;
+            color: var(--text-primary);
         }
 
         .drop-zone p {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-muted);
-            line-height: 1.4;
+            line-height: 1.45;
         }
 
         .file-info-pill {
             display: none;
-            background: rgba(0, 240, 255, 0.05);
-            border: 1px solid rgba(0, 240, 255, 0.2);
-            padding: 8px 12px;
-            border-radius: 6px;
+            background: #f0f9ff;
+            border: 1px solid #bae6fd;
+            padding: 9px 12px;
+            border-radius: var(--radius-sm);
             align-items: center;
             gap: 10px;
-            margin-top: 8px;
         }
 
         .file-info-text {
             flex: 1;
-            font-size: 11px;
+            font-size: 12px;
+            font-weight: 500;
+            color: var(--text-primary);
             overflow: hidden;
             text-overflow: ellipsis;
             white-space: nowrap;
@@ -420,50 +431,63 @@
         .remove-file-btn {
             background: none;
             border: none;
-            color: var(--rose);
+            color: var(--text-muted);
             cursor: pointer;
-            font-size: 16px;
+            font-size: 14px;
+            padding: 2px 4px;
+            border-radius: 4px;
+            transition: all 0.15s ease;
         }
 
-        /* Diagnostic Quick Guidelines */
+        .remove-file-btn:hover {
+            color: var(--rose);
+            background: var(--rose-bg);
+        }
+
+        /* Guidelines */
         .guidelines-panel {
-            background: rgba(3, 7, 13, 0.4);
-            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
             padding: 12px 14px;
-            border-left: 2px solid var(--cyan);
         }
 
         .guidelines-panel h5 {
             font-size: 11px;
-            font-weight: 600;
-            color: var(--text-primary);
-            margin-bottom: 6px;
+            font-weight: 700;
+            color: var(--text-secondary);
             text-transform: uppercase;
-            letter-spacing: 0.5px;
+            letter-spacing: 0.04em;
+            margin-bottom: 8px;
         }
 
         .guidelines-panel ul {
             list-style: none;
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-secondary);
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 6px;
         }
 
         .guidelines-panel ul li {
             position: relative;
-            padding-left: 12px;
+            padding-left: 14px;
+            line-height: 1.45;
         }
 
         .guidelines-panel ul li::before {
-            content: '•';
+            content: '';
             position: absolute;
             left: 0;
-            color: var(--cyan);
+            top: 7px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--cyan);
         }
 
-        /* CENTER PANEL: High Tech Radiography Visualizer */
+        /* ── Center Panel: PACS Radiograph Viewer ── */
         .visualizer-card {
             display: flex;
             flex-direction: column;
@@ -471,152 +495,96 @@
 
         .visualizer-body {
             position: relative;
-            flex: 1;
-            background: #010307;
-            border-radius: 8px;
+            background: var(--pacs-bg);
+            margin: 16px;
+            border-radius: 12px;
             overflow: hidden;
             display: flex;
             align-items: center;
             justify-content: center;
-            min-height: 480px;
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            box-shadow: inset 0 0 40px rgba(0, 0, 0, 0.8);
+            min-height: 460px;
+            padding: 20px;
         }
 
-        /* HUD Diagnostic Reticle Graphics */
         .hud-corner {
             position: absolute;
-            width: 16px;
-            height: 16px;
-            border: 2px solid rgba(0, 240, 255, 0.3);
+            width: 14px;
+            height: 14px;
+            border: 1.5px solid rgba(148, 163, 184, 0.25);
             pointer-events: none;
-            z-index: 5;
+            z-index: 4;
         }
+        .hud-corner.tl { top: 14px; left: 14px; border-right: none; border-bottom: none; }
+        .hud-corner.tr { top: 14px; right: 14px; border-left: none; border-bottom: none; }
+        .hud-corner.bl { bottom: 14px; left: 14px; border-right: none; border-top: none; }
+        .hud-corner.br { bottom: 14px; right: 14px; border-left: none; border-top: none; }
 
-        .hud-corner.tl { top: 12px; left: 12px; border-right: none; border-bottom: none; }
-        .hud-corner.tr { top: 12px; right: 12px; border-left: none; border-bottom: none; }
-        .hud-corner.bl { bottom: 12px; left: 12px; border-right: none; border-top: none; }
-        .hud-corner.br { bottom: 12px; right: 12px; border-left: none; border-top: none; }
-
-        .hud-reticle {
-            position: absolute;
-            width: 60px;
-            height: 60px;
-            pointer-events: none;
-            z-index: 5;
-            opacity: 0.15;
-            transition: opacity 0.3s;
-        }
-
-        .hud-reticle::before, .hud-reticle::after {
-            content: '';
-            position: absolute;
-            background: var(--cyan);
-        }
-
-        .hud-reticle::before {
-            top: 50%; left: 0; right: 0; height: 1px;
-        }
-
-        .hud-reticle::after {
-            left: 50%; top: 0; bottom: 0; width: 1px;
-        }
-
-        .hud-reticle-circle {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            border: 1px dashed var(--cyan);
-            border-radius: 50%;
-            animation: spin 10s linear infinite;
-        }
-
-        .visualizer-body:hover .hud-reticle {
-            opacity: 0.4;
-        }
-
-        /* Diagnostic Laser Scan Line */
+        /* Subtle scan line shown only when actively running */
         .laser-sweep {
-            position: absolute;
-            left: 0;
-            right: 0;
-            height: 2px;
-            background: linear-gradient(90deg, transparent, var(--cyan), transparent);
-            box-shadow: 0 0 12px var(--cyan), 0 0 25px var(--cyan);
-            z-index: 10;
-            pointer-events: none;
-            opacity: 0;
-            top: 0;
-        }
-
-        .laser-sweep.scanning {
-            opacity: 1;
-            animation: sweep 2.5s infinite ease-in-out;
-        }
-
-        @keyframes sweep {
-            0% { top: 4%; }
-            50% { top: 96%; }
-            100% { top: 4%; }
-        }
-
-        /* Medical Grid Overlay */
-        .medical-grid {
-            position: absolute;
-            inset: 0;
-            background-image: 
-                radial-gradient(rgba(255, 255, 255, 0.05) 1px, transparent 1px);
-            background-size: 16px 16px;
-            pointer-events: none;
-            opacity: 0.4;
-            z-index: 2;
+            display: none;
         }
 
         .placeholder-text {
             display: flex;
             flex-direction: column;
             align-items: center;
-            gap: 12px;
-            color: var(--text-muted);
+            gap: 10px;
+            color: #94a3b8;
             text-align: center;
             padding: 24px;
-            z-index: 3;
+            z-index: 2;
         }
 
         .placeholder-logo {
-            font-size: 48px;
-            opacity: 0.35;
-            filter: drop-shadow(0 0 10px rgba(0, 240, 255, 0.15));
-            animation: hoverAnim 4s infinite ease-in-out;
+            width: 60px;
+            height: 60px;
+            border-radius: 16px;
+            background: rgba(255, 255, 255, 0.06);
+            border: 1px solid rgba(255, 255, 255, 0.08);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: #64748b;
+            margin-bottom: 4px;
         }
 
-        @keyframes hoverAnim {
-            0%, 100% { transform: translateY(0); }
-            50% { transform: translateY(-8px); }
+        .placeholder-text h3 {
+            font-family: var(--font-header);
+            font-size: 15px;
+            font-weight: 600;
+            color: #f1f5f9;
+        }
+
+        .placeholder-text p {
+            font-size: 12.5px;
+            color: #94a3b8;
+            max-width: 280px;
+            line-height: 1.5;
         }
 
         #previewImage {
-            max-width: 90%;
-            max-height: 440px;
+            max-width: 100%;
+            max-height: 460px;
+            width: auto;
+            height: auto;
             object-fit: contain;
             display: none;
-            border-radius: 4px;
-            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
             z-index: 3;
-            filter: brightness(1.05) contrast(1.1) grayscale(1);
+            filter: brightness(1.04) contrast(1.08) grayscale(1);
         }
 
-        /* Scanning Overlay Cover */
+        /* Loading overlay */
         .scan-curtain {
             position: absolute;
             inset: 0;
-            background: rgba(4, 9, 17, 0.85);
+            background: rgba(11, 17, 32, 0.82);
             backdrop-filter: blur(4px);
             display: none;
             flex-direction: column;
             align-items: center;
             justify-content: center;
-            gap: 20px;
+            gap: 14px;
             z-index: 20;
         }
 
@@ -625,313 +593,216 @@
         }
 
         .spinner-ring {
-            width: 72px;
-            height: 72px;
-            border: 2px solid rgba(0, 240, 255, 0.1);
-            border-top: 2px solid var(--cyan);
+            width: 44px;
+            height: 44px;
+            border: 3px solid rgba(56, 189, 248, 0.2);
+            border-top-color: #38bdf8;
             border-radius: 50%;
-            animation: spin 1s infinite linear;
-            position: relative;
-        }
-
-        .spinner-ring::after {
-            content: '';
-            position: absolute;
-            inset: 6px;
-            border: 1px dashed rgba(0, 240, 255, 0.3);
-            border-radius: 50%;
-            animation: spinReverse 3s infinite linear;
+            animation: spin 0.85s linear infinite;
         }
 
         @keyframes spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-
-        @keyframes spinReverse {
-            0% { transform: rotate(360deg); }
-            100% { transform: rotate(0deg); }
+            to { transform: rotate(360deg); }
         }
 
         .scan-curtain h4 {
-            font-family: var(--font-mono);
-            font-size: 13px;
-            letter-spacing: 4px;
-            color: var(--cyan);
-            text-shadow: 0 0 10px rgba(0, 240, 255, 0.4);
-            animation: blinker 1.5s infinite ease-in-out;
+            font-family: var(--font-main);
+            font-size: 13.5px;
+            font-weight: 500;
+            color: #f1f5f9;
         }
 
-        @keyframes blinker {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.35; }
-        }
-
-        /* Action bar below preview */
+        /* Viewer Action Bar */
         .action-bar {
-            padding: 16px 20px;
-            border-top: 1px solid var(--border-glow);
+            padding: 14px 18px;
+            border-top: 1px solid var(--border);
             display: flex;
             align-items: center;
             justify-content: space-between;
-            gap: 16px;
-            background: rgba(3, 7, 13, 0.3);
+            gap: 12px;
+            background: #fcfdff;
         }
 
+        /* Buttons */
         .btn {
             display: inline-flex;
             align-items: center;
             justify-content: center;
-            gap: 8px;
-            padding: 12px 24px;
-            border-radius: 6px;
-            font-family: var(--font-header);
+            gap: 7px;
+            padding: 10px 16px;
+            border-radius: var(--radius-sm);
+            font-family: var(--font-main);
             font-size: 13px;
             font-weight: 600;
             cursor: pointer;
-            transition: all 0.2s ease;
-            text-transform: uppercase;
-            letter-spacing: 1px;
+            transition: all 0.15s ease;
             outline: none;
+            white-space: nowrap;
         }
 
         .btn-primary {
             background: var(--cyan);
             border: 1px solid var(--cyan);
-            color: #03070d;
-            box-shadow: 0 4px 15px rgba(0, 240, 255, 0.2);
+            color: #ffffff;
             flex: 1;
+            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.22);
         }
 
         .btn-primary:hover:not(:disabled) {
-            background: #fff;
-            border-color: #fff;
-            box-shadow: 0 6px 20px rgba(255, 255, 255, 0.25);
-            transform: translateY(-1px);
+            background: var(--cyan-hover);
+            border-color: var(--cyan-hover);
+            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.28);
         }
 
         .btn-primary:disabled {
-            opacity: 0.3;
+            opacity: 0.45;
             cursor: not-allowed;
             box-shadow: none;
-            border-color: rgba(0, 240, 255, 0.2);
-            background: rgba(0, 240, 255, 0.05);
-            color: var(--text-muted);
         }
 
         .btn-outline {
-            background: transparent;
-            border: 1px solid var(--border-glow);
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
             color: var(--text-secondary);
         }
 
-        .btn-outline:hover {
+        .btn-outline:hover:not(:disabled) {
             border-color: var(--cyan);
-            color: #fff;
-            background: rgba(0, 240, 255, 0.03);
+            color: var(--cyan);
+            background: #f0f9ff;
         }
 
-        /* View Toggle Controls for Grad-CAM Heatmap */
+        .btn-outline:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .btn-delete:hover {
+            border-color: var(--rose-border) !important;
+            background: var(--rose-bg) !important;
+            color: var(--rose) !important;
+        }
+
+        /* Segmented Control (Original / Heatmap & EN / HI) */
         .view-controls {
             display: none;
             align-items: center;
-            background: rgba(3, 7, 13, 0.6);
-            border: 1px solid var(--border-glow);
-            border-radius: 20px;
+            background: var(--surface-subtle);
+            border: 1px solid var(--border);
+            border-radius: 8px;
             padding: 2px;
             gap: 2px;
-            transition: all 0.3s ease;
         }
 
         .btn-toggle {
             background: transparent;
             border: none;
             color: var(--text-secondary);
-            padding: 4px 12px;
-            border-radius: 16px;
-            font-family: var(--font-header);
-            font-size: 10px;
+            padding: 5px 11px;
+            border-radius: 6px;
+            font-family: var(--font-main);
+            font-size: 11.5px;
             font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
             cursor: pointer;
-            transition: all 0.2s ease;
-            outline: none;
+            transition: all 0.15s ease;
         }
 
         .btn-toggle:hover {
-            color: #fff;
+            color: var(--text-primary);
         }
 
         .btn-toggle.active {
-            background: var(--cyan);
-            color: #03070d;
-            box-shadow: 0 2px 8px rgba(0, 240, 255, 0.25);
+            background: var(--surface);
+            color: var(--text-primary);
+            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
         }
 
-        .btn-voice-repeat:hover {
-            background: rgba(255, 255, 255, 0.2) !important;
-            transform: scale(1.08);
-        }
-
-        .btn-delete:hover {
-            border-color: var(--rose) !important;
-            background: rgba(244, 63, 94, 0.1) !important;
-            color: #fff !important;
-        }
-
-        /* 🚨 EMERGENCY ALERT ACTIVE MODE STYLING 🚨 */
-        body.emergency-active::before {
-            background-image: 
-                linear-gradient(rgba(244, 63, 94, 0.05) 1px, transparent 1px),
-                linear-gradient(90deg, rgba(244, 63, 94, 0.05) 1px, transparent 1px);
-        }
-
-        body.emergency-active::after {
-            background: 
-                radial-gradient(circle at 10% 20%, rgba(244, 63, 94, 0.08) 0%, transparent 40%),
-                radial-gradient(circle at 90% 80%, rgba(244, 63, 94, 0.08) 0%, transparent 45%),
-                radial-gradient(circle at 50% 50%, rgba(12, 3, 5, 1) 0%, rgba(3, 1, 2, 1) 100%);
-            animation: emergencyVignette 1.5s infinite ease-in-out;
-        }
-
-        @keyframes emergencyVignette {
-            0%, 100% { opacity: 0.85; }
-            50% { opacity: 1; box-shadow: inset 0 0 80px rgba(244, 63, 94, 0.25); }
-        }
-
-        body.emergency-active .glass-card {
-            border-color: rgba(244, 63, 94, 0.3) !important;
-            box-shadow: 0 8px 32px rgba(244, 63, 94, 0.08), 0 0 15px rgba(244, 63, 94, 0.05) !important;
-        }
-
-        body.emergency-active .glass-card:hover {
-            border-color: rgba(244, 63, 94, 0.5) !important;
-        }
-
-        body.emergency-active .status-dot {
-            background: var(--rose) !important;
-            box-shadow: 0 0 15px var(--rose) !important;
-            animation: emergencyStatusDot 0.8s infinite ease-in-out !important;
-        }
-
-        @keyframes emergencyStatusDot {
-            0%, 100% { transform: scale(1); opacity: 1; }
-            50% { transform: scale(1.35); opacity: 0.5; }
-        }
-
-        body.emergency-active .brand-logo {
-            border-color: var(--rose) !important;
-            box-shadow: 0 0 15px rgba(244, 63, 94, 0.3) !important;
-            background: rgba(244, 63, 94, 0.1) !important;
-        }
-
-        body.emergency-active .brand-logo::after {
-            background: var(--rose) !important;
-        }
-
-        body.emergency-active .brand-text h1 span {
-            color: var(--rose) !important;
-            border-color: var(--rose) !important;
-        }
-
-        /* RIGHT PANEL: Live AI Diagnostics & Class Probability */
-        .insights-card {
-            transition: opacity 0.3s;
-        }
-
-        /* Simulated clinical console logger */
-        .clinical-log {
-            background: rgba(2, 4, 8, 0.9);
-            border: 1px solid rgba(255, 255, 255, 0.05);
-            border-radius: 6px;
-            padding: 12px 14px;
-            font-family: var(--font-mono);
-            font-size: 10px;
-            color: var(--text-secondary);
-            height: 110px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 5px;
-            box-shadow: inset 0 2px 8px rgba(0, 0, 0, 0.7);
-        }
-
-        .log-line {
-            line-height: 1.4;
-        }
-
-        .log-line.cyan { color: var(--cyan); }
-        .log-line.emerald { color: var(--emerald); }
-        .log-line.rose { color: var(--rose); }
-        .log-line.amber { color: var(--amber); }
-
-        /* Dynamic Diagnostics Result Layout */
+        /* ── Right Panel: Results & Insights ── */
         .diagnostic-result {
-            display: none; /* Revealed after analysis */
+            display: none;
             flex-direction: column;
-            gap: 16px;
-            animation: slideInUp 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+            gap: 14px;
+            animation: slideIn 0.25s ease both;
         }
 
-        @keyframes slideInUp {
-            from { opacity: 0; transform: translateY(12px); }
+        @keyframes slideIn {
+            from { opacity: 0; transform: translateY(6px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
-        /* Main verdict indicator */
         .verdict-banner {
-            border-radius: 8px;
-            padding: 16px;
+            border-radius: var(--radius-md);
+            padding: 14px 16px;
             display: flex;
             align-items: center;
-            gap: 16px;
+            justify-content: space-between;
+            gap: 12px;
             border: 1px solid transparent;
         }
 
         .verdict-banner.cancer {
             background: var(--rose-bg);
-            border-color: rgba(244, 63, 94, 0.25);
+            border-color: var(--rose-border);
             color: var(--rose);
         }
 
         .verdict-banner.normal {
             background: var(--emerald-bg);
-            border-color: rgba(16, 185, 129, 0.25);
+            border-color: var(--emerald-border);
             color: var(--emerald);
         }
 
         .verdict-icon-lg {
-            font-size: 32px;
+            font-size: 24px;
             line-height: 1;
+            flex-shrink: 0;
         }
 
         .verdict-details h3 {
             font-family: var(--font-header);
-            font-size: 16px;
+            font-size: 13.5px;
             font-weight: 700;
-            letter-spacing: 0.5px;
+            letter-spacing: -0.01em;
         }
 
         .verdict-details p {
-            font-size: 11px;
+            font-size: 12px;
             color: var(--text-secondary);
-            margin-top: 3px;
+            margin-top: 2px;
+            line-height: 1.4;
         }
 
-        /* Interactive Confidence Gauge & Metrics */
+        .btn-voice-repeat {
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: 50%;
+            width: 34px;
+            height: 34px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            flex-shrink: 0;
+            transition: all 0.15s ease;
+        }
+
+        .btn-voice-repeat:hover {
+            transform: scale(1.06);
+            box-shadow: 0 2px 6px rgba(15, 23, 42, 0.1);
+        }
+
+        /* Confidence Gauge */
         .metric-block-grid {
             display: grid;
-            grid-template-columns: 100px 1fr;
+            grid-template-columns: 88px 1fr;
             gap: 16px;
             align-items: center;
-            background: rgba(3, 7, 13, 0.3);
-            border: 1px solid var(--border-glow);
-            border-radius: 8px;
+            background: #f8fafc;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
             padding: 14px;
         }
 
-        /* Circular glowing SVG ring */
         .radial-gauge {
             position: relative;
             width: 80px;
@@ -949,122 +820,313 @@
 
         .radial-gauge circle {
             fill: none;
-            stroke-width: 6;
+            stroke-width: 7;
         }
 
         .radial-gauge .circle-bg {
-            stroke: rgba(255, 255, 255, 0.05);
+            stroke: #e2e8f0;
         }
 
         .radial-gauge .circle-fill {
             stroke: var(--cyan);
-            stroke-dasharray: 226;
-            stroke-dashoffset: 226;
-            transition: stroke-dashoffset 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+            stroke-dasharray: 226.19;
+            stroke-dashoffset: 226.19;
+            transition: stroke-dashoffset 0.9s cubic-bezier(0.16, 1, 0.3, 1);
             stroke-linecap: round;
         }
 
-        .radial-gauge .circle-fill.cancer {
-            stroke: var(--rose);
-        }
-
-        .radial-gauge .circle-fill.normal {
-            stroke: var(--emerald);
-        }
+        .radial-gauge .circle-fill.cancer { stroke: var(--rose); }
+        .radial-gauge .circle-fill.normal { stroke: var(--emerald); }
 
         .radial-value {
             position: absolute;
             font-family: var(--font-mono);
-            font-size: 15px;
-            font-weight: 700;
-            color: #fff;
+            font-size: 14px;
+            font-weight: 600;
+            color: var(--text-primary);
         }
 
         .radial-label-details {
             display: flex;
             flex-direction: column;
-            gap: 4px;
+            gap: 7px;
         }
 
         .radial-label-details .stat-row {
             display: flex;
             justify-content: space-between;
-            font-size: 11px;
-            border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
-            padding-bottom: 4px;
-            margin-bottom: 2px;
+            font-size: 12px;
+            padding-bottom: 6px;
+            border-bottom: 1px solid var(--border);
         }
 
         .radial-label-details .stat-row:last-child {
-            border: none;
-            padding: 0;
-            margin: 0;
+            border-bottom: none;
+            padding-bottom: 0;
         }
 
         .stat-label { color: var(--text-secondary); }
-        .stat-value { font-family: var(--font-mono); color: #fff; }
+        .stat-value {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-primary);
+        }
 
-        /* Beautiful probability breakdown bars */
+        /* Probability Bars */
         .distribution-list {
             display: flex;
             flex-direction: column;
-            gap: 12px;
+            gap: 10px;
+        }
+
+        .distribution-list h4 {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            color: var(--text-muted);
+            letter-spacing: 0.05em;
+        }
+
+        #neuralDensityBars {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
         }
 
         .bar-group {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 5px;
         }
 
         .bar-labels {
             display: flex;
             justify-content: space-between;
-            font-size: 11px;
-            font-weight: 500;
+            font-size: 12px;
+            font-weight: 600;
         }
 
         .bar-label-name {
-            text-transform: uppercase;
-            font-family: var(--font-header);
-            letter-spacing: 0.5px;
+            text-transform: capitalize;
             color: var(--text-primary);
         }
 
         .bar-label-pct {
             font-family: var(--font-mono);
-            color: var(--cyan);
+            font-size: 11.5px;
+            color: var(--text-secondary);
         }
 
         .progress-track {
-            height: 6px;
-            background: rgba(255, 255, 255, 0.05);
-            border-radius: 4px;
+            height: 8px;
+            background: #e2e8f0;
+            border-radius: 999px;
             overflow: hidden;
         }
 
         .progress-fill {
             height: 100%;
-            border-radius: 4px;
+            border-radius: 999px;
             width: 0;
-            transition: width 1.5s cubic-bezier(0.16, 1, 0.3, 1);
+            transition: width 0.8s cubic-bezier(0.16, 1, 0.3, 1);
         }
 
-        .progress-fill.cancer {
-            background: linear-gradient(90deg, var(--rose), #ff8fa3);
-            box-shadow: 0 0 10px rgba(244, 63, 94, 0.4);
+        .progress-fill.cancer { background: var(--rose); }
+        .progress-fill.normal { background: var(--emerald); }
+
+        /* Gemini Clinical Assistant Panel */
+        .gemini-insights-container {
+            display: flex;
+            flex-direction: column;
+            gap: 12px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
+            padding: 14px;
+            background: #f8fafc;
         }
 
-        .progress-fill.normal {
-            background: linear-gradient(90deg, var(--emerald), #86efac);
-            box-shadow: 0 0 10px rgba(16, 185, 129, 0.4);
+        .gemini-insights-hdr {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding-bottom: 10px;
+            border-bottom: 1px solid var(--border);
         }
 
-        /* Radiologist Case Notes Notebook */
+        .gemini-hdr-title {
+            font-family: var(--font-header);
+            font-size: 12.5px;
+            font-weight: 700;
+            color: var(--text-primary);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        #geminiStatusIndicator {
+            font-family: var(--font-mono);
+            font-size: 10px;
+            font-weight: 600;
+            color: var(--text-muted);
+            background: var(--surface);
+            border: 1px solid var(--border);
+            padding: 2px 8px;
+            border-radius: 999px;
+        }
+
+        .gemini-spinner {
+            width: 22px;
+            height: 22px;
+            border: 2.5px solid #e2e8f0;
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin 0.8s linear infinite;
+        }
+
+        .gemini-segment h5 {
+            font-size: 11px;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            margin-bottom: 5px;
+        }
+
+        #geminiObservations {
+            color: var(--text-primary);
+            font-size: 12.5px;
+            line-height: 1.55;
+            padding-left: 10px;
+            border-left: 2.5px solid var(--cyan);
+        }
+
+        .gemini-bullet {
+            position: relative;
+            padding-left: 14px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            line-height: 1.5;
+        }
+
+        .gemini-bullet::before {
+            content: '';
+            position: absolute;
+            left: 2px;
+            top: 7px;
+            width: 5px;
+            height: 5px;
+            border-radius: 50%;
+            background: var(--cyan);
+        }
+
+        .gemini-bullet.precaution::before { background: var(--amber); }
+        .gemini-bullet.recommendation::before { background: var(--emerald); }
+
+        /* Chat Co-Pilot */
+        .chat-messages-container {
+            height: 170px;
+            max-height: 170px;
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: var(--surface);
+            padding: 10px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .chat-message {
+            display: flex;
+            flex-direction: column;
+            max-width: 88%;
+        }
+        .chat-message.ai { align-self: flex-start; }
+        .chat-message.user { align-self: flex-end; }
+
+        .chat-bubble {
+            padding: 8px 11px;
+            border-radius: 10px;
+            font-size: 12px;
+            line-height: 1.45;
+            word-wrap: break-word;
+        }
+
+        .chat-message.ai .chat-bubble {
+            background: var(--surface-subtle);
+            color: var(--text-primary);
+            border-top-left-radius: 3px;
+        }
+
+        .chat-message.user .chat-bubble {
+            background: var(--cyan);
+            color: #ffffff;
+            border-top-right-radius: 3px;
+        }
+
+        .chat-timestamp {
+            font-size: 10px;
+            color: var(--text-muted);
+            margin-top: 2px;
+            padding: 0 3px;
+        }
+        .chat-message.user .chat-timestamp { text-align: right; }
+
+        .chat-input-bar {
+            display: flex;
+            gap: 6px;
+            margin-top: 8px;
+        }
+
+        .chat-input-bar input {
+            flex: 1;
+            height: 36px;
+            padding: 0 11px;
+            font-size: 12.5px;
+            background: var(--surface);
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            color: var(--text-primary);
+            outline: none;
+        }
+
+        .chat-input-bar input:focus {
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+        }
+
+        .chat-input-bar button {
+            width: 36px;
+            height: 36px;
+            border-radius: var(--radius-sm);
+            border: none;
+            background: var(--cyan);
+            color: #fff;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            transition: background 0.15s ease;
+        }
+
+        .chat-input-bar button:hover { background: var(--cyan-hover); }
+
+        #geminiSimulatedWarning {
+            display: none;
+            background: var(--amber-bg);
+            border: 1px solid var(--amber-border);
+            border-radius: var(--radius-sm);
+            padding: 8px 10px;
+            font-size: 11px;
+            color: #92400e;
+            line-height: 1.4;
+        }
+
+        /* Notes Notebook */
         .notes-notebook {
-            background: rgba(255, 183, 0, 0.02);
-            border: 1px solid rgba(255, 183, 0, 0.15);
-            border-radius: 8px;
+            background: var(--surface);
+            border: 1px solid var(--border);
+            border-radius: var(--radius-md);
             padding: 12px 14px;
             display: flex;
             flex-direction: column;
@@ -1075,396 +1137,228 @@
             display: flex;
             align-items: center;
             justify-content: space-between;
-            color: var(--amber);
-            font-size: 11px;
+            font-size: 12px;
             font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
+            color: var(--text-primary);
         }
 
         .notebook-input {
             width: 100%;
-            height: 64px;
-            background: rgba(3, 7, 13, 0.4);
-            border: 1px solid rgba(255, 183, 0, 0.15);
-            border-radius: 4px;
-            padding: 8px;
-            color: #fff;
+            height: 76px;
+            background: #f8fafc;
+            border: 1px solid var(--border-strong);
+            border-radius: var(--radius-sm);
+            padding: 9px 11px;
+            color: var(--text-primary);
             font-family: var(--font-main);
-            font-size: 12px;
+            font-size: 12.5px;
+            line-height: 1.45;
             outline: none;
-            resize: none;
+            resize: vertical;
         }
 
         .notebook-input:focus {
-            border-color: var(--amber);
+            background: var(--surface);
+            border-color: var(--cyan);
+            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.12);
+        }
+
+        /* Compact Activity Log */
+        .log-details {
+            border: 1px solid var(--border);
+            border-radius: var(--radius-sm);
+            background: #f8fafc;
+            overflow: hidden;
+        }
+
+        .log-details summary {
+            padding: 8px 12px;
+            font-size: 11.5px;
+            font-weight: 600;
+            color: var(--text-secondary);
+            cursor: pointer;
+            user-select: none;
+            list-style: none;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .log-details summary::-webkit-details-marker { display: none; }
+
+        .clinical-log {
+            border-top: 1px solid var(--border);
+            background: var(--surface);
+            padding: 10px 12px;
+            font-family: var(--font-mono);
+            font-size: 10.5px;
+            color: var(--text-secondary);
+            height: 96px;
+            overflow-y: auto;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+        }
+
+        .log-line { line-height: 1.4; }
+        .log-line.cyan { color: var(--cyan); }
+        .log-line.emerald { color: var(--emerald); }
+        .log-line.rose { color: var(--rose); }
+        .log-line.amber { color: var(--amber); }
+
+        /* Empty Results State */
+        #resultsEmptyState {
+            text-align: center;
+            padding: 44px 20px;
+            color: var(--text-muted);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
         }
 
         /* Error Banner */
         .error-banner {
             display: none;
-            background: rgba(244, 63, 94, 0.05);
-            border: 1px solid rgba(244, 63, 94, 0.3);
-            border-radius: 8px;
-            padding: 14px 18px;
+            background: var(--rose-bg);
+            border: 1px solid var(--rose-border);
+            border-radius: var(--radius-sm);
+            padding: 12px 14px;
             color: var(--rose);
-            font-size: 12px;
-            line-height: 1.5;
-            animation: slideInUp 0.3s ease both;
+            font-size: 12.5px;
+            line-height: 1.45;
         }
 
-        /* Bottom Medical Disclaimer */
-        footer {
-            margin-top: 10px;
-            background: var(--bg-panel);
-            border: 1px solid var(--border-glow);
-            border-left: 4px solid var(--amber);
-            border-radius: 8px;
-            padding: 16px 20px;
+        /* ── History Table ── */
+        .history-table {
+            width: 100%;
+            border-collapse: collapse;
+            text-align: left;
+            font-size: 13px;
+        }
+
+        .history-table th {
+            padding: 11px 18px;
             font-size: 11px;
-            color: var(--text-secondary);
-            line-height: 1.6;
-            display: flex;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            color: var(--text-muted);
+            border-bottom: 1px solid var(--border);
+            background: #f8fafc;
+        }
+
+        .history-table td {
+            padding: 13px 18px;
+            border-bottom: 1px solid var(--border);
+            color: var(--text-primary);
+            vertical-align: middle;
+        }
+
+        .history-table tbody tr:last-child td {
+            border-bottom: none;
+        }
+
+        .history-table tbody tr:hover {
+            background: #f8fafc;
+        }
+
+        .badge {
+            padding: 3px 9px;
+            border-radius: 999px;
+            font-size: 11px;
+            font-weight: 600;
+            display: inline-flex;
             align-items: center;
-            gap: 16px;
+        }
+
+        .badge-cancer {
+            background: var(--rose-bg);
+            border: 1px solid var(--rose-border);
+            color: var(--rose);
+        }
+
+        .badge-normal {
+            background: var(--emerald-bg);
+            border: 1px solid var(--emerald-border);
+            color: var(--emerald);
+        }
+
+        /* ── Footer Disclaimer ── */
+        footer {
+            background: var(--amber-bg);
+            border: 1px solid var(--amber-border);
+            border-radius: var(--radius-md);
+            padding: 13px 18px;
+            font-size: 12px;
+            color: #78350f;
+            line-height: 1.5;
+            display: flex;
+            align-items: flex-start;
+            gap: 10px;
         }
 
         .disclaimer-icon {
-            font-size: 24px;
             color: var(--amber);
             flex-shrink: 0;
+            margin-top: 1px;
         }
 
-        .disclaimer-text strong {
-            color: #fff;
-        }
-
-        /* Print formatting helper for Medical Report */
         @media print {
-            body {
-                background: #fff;
-                color: #000;
-            }
-            .dashboard-container {
-                max-width: 100%;
-                padding: 0;
-            }
-            header, .action-bar, .drop-zone, .clinical-log, footer {
-                display: none !important;
-            }
-            .dashboard-grid {
-                grid-template-columns: 1fr;
-            }
-            .glass-card {
-                background: none !important;
-                border: 1px solid #000 !important;
-                box-shadow: none !important;
-            }
-        }
-
-        /* ✨ Gemini Clinical Assistant CSS HUD Styling */
-        @keyframes gemini-spin {
-            0% { transform: rotate(0deg); }
-            100% { transform: rotate(360deg); }
-        }
-        .gemini-spinner {
-            width: 24px;
-            height: 24px;
-            border: 2px solid rgba(0,240,255,0.1);
-            border-top: 2px solid var(--cyan);
-            border-radius: 50%;
-            animation: gemini-spin 1s linear infinite;
-        }
-        .gemini-bullet {
-            position: relative;
-            padding-left: 14px;
-            font-size: 10.5px;
-            color: var(--text-secondary);
-            line-height: 1.5;
-        }
-        .gemini-bullet::before {
-            content: '▪';
-            position: absolute;
-            left: 2px;
-            top: -1px;
-            color: inherit;
-            font-size: 12px;
-        }
-        .gemini-bullet.precaution::before {
-            color: var(--amber);
-        }
-        .gemini-bullet.recommendation::before {
-            color: var(--emerald);
-        }
-
-        /* 💬 ✨ Floating Gemini Chatbot CSS Styling */
-        .gemini-chat-container {
-            position: fixed;
-            bottom: 25px;
-            right: 25px;
-            z-index: 10000;
-            display: flex;
-            flex-direction: column;
-            align-items: flex-end;
-            font-family: var(--font-main);
-        }
-        .btn-chat-toggle {
-            width: 50px;
-            height: 50px;
-            border-radius: 50%;
-            background: rgba(3, 7, 13, 0.75);
-            border: 1px solid rgba(0, 240, 255, 0.4);
-            box-shadow: 0 4px 20px rgba(0, 240, 255, 0.25);
-            cursor: pointer;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            position: relative;
-            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
-            color: var(--cyan);
-            backdrop-filter: blur(10px);
-        }
-        .btn-chat-toggle:hover {
-            transform: scale(1.1) rotate(15deg);
-            border-color: var(--cyan);
-            box-shadow: 0 4px 25px rgba(0, 240, 255, 0.4);
-        }
-        .chat-icon {
-            font-size: 20px;
-            filter: drop-shadow(0 0 4px var(--cyan));
-        }
-        @keyframes chat-pulse {
-            0% { transform: scale(0.95); opacity: 0.5; }
-            50% { transform: scale(1.08); opacity: 0.15; }
-            100% { transform: scale(0.95); opacity: 0.5; }
-        }
-        .chat-pulse {
-            position: absolute;
-            width: 100%;
-            height: 100%;
-            border-radius: 50%;
-            border: 2px solid var(--cyan);
-            animation: chat-pulse 2s infinite ease-in-out;
-            pointer-events: none;
-        }
-        .gemini-chat-interface {
-            width: 320px;
-            height: 400px;
-            background: rgba(3, 7, 13, 0.85);
-            border: 1px solid rgba(0, 240, 255, 0.2);
-            border-radius: 12px;
-            box-shadow: 0 8px 32px rgba(3, 7, 13, 0.5), 0 0 15px rgba(0, 240, 255, 0.1);
-            backdrop-filter: blur(15px);
-            display: flex;
-            flex-direction: column;
-            overflow: hidden;
-            transition: all 0.3s cubic-bezier(0.25, 0.8, 0.25, 1);
-            transform-origin: bottom right;
-        }
-        .gemini-chat-container.collapsed .gemini-chat-interface {
-            transform: scale(0);
-            opacity: 0;
-            height: 0;
-            width: 0;
-            pointer-events: none;
-        }
-        .gemini-chat-container.collapsed .btn-chat-toggle {
-            display: flex;
-        }
-        .gemini-chat-container:not(.collapsed) .btn-chat-toggle {
-            display: none;
-        }
-        
-        .chat-header {
-            background: rgba(11, 26, 48, 0.7);
-            border-bottom: 1px solid rgba(0, 240, 255, 0.15);
-            padding: 10px 14px;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-        }
-        .chat-header-title {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            font-family: var(--font-header);
-            font-weight: 700;
-            color: var(--cyan);
-            font-size: 11px;
-            letter-spacing: 0.5px;
-        }
-        .chat-sparkle {
-            font-size: 11px;
-            filter: drop-shadow(0 0 2px var(--cyan));
-        }
-        .chat-status-dot {
-            width: 5px;
-            height: 5px;
-            background: var(--emerald);
-            border-radius: 50%;
-            display: inline-block;
-            box-shadow: 0 0 6px var(--emerald);
-        }
-        .chat-status-text {
-            font-size: 8px;
-            font-family: var(--font-mono);
-            color: var(--emerald);
-            font-weight: 700;
-            letter-spacing: 0.5px;
-        }
-        .chat-close-btn {
-            background: none;
-            border: none;
-            color: var(--text-muted);
-            font-size: 16px;
-            cursor: pointer;
-            padding: 0;
-            margin-left: 4px;
-            transition: color 0.2s;
-            line-height: 1;
-        }
-        .chat-close-btn:hover {
-            color: var(--rose);
-        }
-        
-        .chat-messages-container {
-            flex: 1;
-            padding: 12px;
-            overflow-y: auto;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            background: rgba(3, 7, 13, 0.2);
-        }
-        .chat-message {
-            display: flex;
-            flex-direction: column;
-            max-width: 80%;
-        }
-        .chat-message.ai {
-            align-self: flex-start;
-        }
-        .chat-message.user {
-            align-self: flex-end;
-        }
-        .chat-bubble {
-            padding: 8px 12px;
-            border-radius: 8px;
-            font-size: 10.5px;
-            line-height: 1.45;
-            word-wrap: break-word;
-        }
-        .chat-message.ai .chat-bubble {
-            background: rgba(11, 26, 48, 0.4);
-            border: 1px solid rgba(0, 240, 255, 0.1);
-            color: var(--text-secondary);
-            border-top-left-radius: 2px;
-        }
-        .chat-message.user .chat-bubble {
-            background: rgba(0, 240, 255, 0.08);
-            border: 1px solid rgba(0, 240, 255, 0.2);
-            color: var(--text-primary);
-            border-top-right-radius: 2px;
-        }
-        .chat-timestamp {
-            font-family: var(--font-mono);
-            font-size: 7.5px;
-            color: var(--text-muted);
-            margin-top: 3px;
-            padding: 0 4px;
-        }
-        .chat-message.user .chat-timestamp {
-            text-align: right;
-        }
-        
-        .chat-input-bar {
-            padding: 8px 10px;
-            border-top: 1px solid rgba(0, 240, 255, 0.1);
-            background: rgba(3, 7, 13, 0.6);
-            display: flex;
-            gap: 8px;
-            align-items: center;
-        }
-        .chat-input-bar input {
-            flex: 1;
-            background: rgba(255, 255, 255, 0.03);
-            border: 1px solid rgba(0, 240, 255, 0.15);
-            border-radius: 6px;
-            padding: 6px 10px;
-            font-size: 10.5px;
-            color: var(--text-primary);
-            font-family: var(--font-main);
-            outline: none;
-            transition: all 0.2s;
-        }
-        .chat-input-bar input:focus {
-            border-color: var(--cyan);
-            background: rgba(255, 255, 255, 0.05);
-            box-shadow: 0 0 8px rgba(0, 240, 255, 0.15);
-        }
-        .chat-input-bar button {
-            background: rgba(0, 240, 255, 0.1);
-            border: 1px solid rgba(0, 240, 255, 0.25);
-            color: var(--cyan);
-            border-radius: 6px;
-            width: 28px;
-            height: 28px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            cursor: pointer;
-            transition: all 0.2s;
-        }
-        .chat-input-bar button:hover {
-            background: var(--cyan);
-            color: #000;
-            transform: scale(1.05);
+            body { background: #fff; }
+            header, .action-bar, .drop-zone, .log-details, footer { display: none !important; }
+            .dashboard-grid { grid-template-columns: 1fr; }
+            .glass-card { box-shadow: none; break-inside: avoid; }
         }
     </style>
 </head>
 <body>
 
 <div class="dashboard-container">
-    
-    <!-- Top Header Bar -->
+
+    <!-- Top Header -->
     <header>
         <div class="brand">
-            <div class="brand-logo">🩻</div>
+            <div class="brand-logo">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>
+                </svg>
+            </div>
             <div class="brand-text">
-                <h1>OSTSCAN AI <span>V2.4</span></h1>
-                <p>Radiological Machine Learning Diagnostics Suite</p>
+                <h1>OsteoScan AI <span>v2.4</span></h1>
+                <p>Clinical Bone Radiography Suite</p>
             </div>
         </div>
-        
+
         <div class="system-status">
-            <div class="metric-pill">
+            <div class="metric-pill status-pill-main">
                 <span class="status-dot" id="systemStatusDot"></span>
-                <span id="systemStatusText">CONNECTING TELEMETRY...</span>
+                <span id="systemStatusText" style="font-weight: 500; color: var(--text-primary);">Connecting...</span>
             </div>
             <div class="metric-pill">
-                <span class="stat-label" style="margin-right: 6px;">SESSION ID:</span>
+                <span class="stat-label">Session</span>
                 <span class="stat-value" id="sessionId">SCAN-000000</span>
             </div>
-            <div class="metric-pill" style="border-left: 1px solid rgba(255, 255, 255, 0.1); padding-left: 20px;">
-                <span class="stat-label" style="margin-right: 6px;">CLINICIAN:</span>
-                <span class="stat-value" style="color: var(--cyan);">{{ session.get('username', 'CLINICIAN').upper() }}</span>
+            <div class="metric-pill">
+                <span class="stat-label">Clinician</span>
+                <span class="stat-value" style="color: var(--cyan);">{{ session.get('username', 'Clinician') }}</span>
             </div>
-            <div class="metric-pill" style="border-left: 1px solid rgba(255, 255, 255, 0.1); padding-left: 20px;">
-                <a href="/logout" style="text-decoration: none; color: var(--rose); font-family: var(--font-mono); font-size: 11px; display: inline-flex; align-items: center; gap: 4px; border: 1px solid rgba(244, 63, 94, 0.2); padding: 4px 10px; border-radius: 4px; background: rgba(244, 63, 94, 0.05); transition: all 0.2s;" onmouseover="this.style.borderColor='var(--rose)'; this.style.background='var(--rose)'; this.style.color='#03070d'" onmouseout="this.style.borderColor='rgba(244, 63, 94, 0.2)'; this.style.background='rgba(244, 63, 94, 0.05)'; this.style.color='var(--rose)'">
-                    🔒 LOGOUT
-                </a>
-            </div>
+            <a href="/logout" class="btn-logout">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" y1="12" x2="9" y2="12"/></svg>
+                Sign out
+            </a>
         </div>
     </header>
 
-    <!-- Main Dashboard Grid -->
+    <!-- Main 3-Column Workspace -->
     <div class="dashboard-grid">
-        
-        <!-- COLUMN 1: Intake & Upload Panel -->
+
+        <!-- COLUMN 1: Patient Intake & Upload -->
         <div class="glass-card">
             <div class="card-header">
-                <div class="card-title">Intake & Upload</div>
-                <div class="card-subtitle">STEP 01</div>
+                <div class="card-title">Patient & Upload</div>
+                <div class="card-subtitle">Step 1</div>
             </div>
             <div class="card-body">
                 <div class="patient-form">
@@ -1472,13 +1366,13 @@
                         <label for="patientName">Patient ID / Name</label>
                         <input type="text" class="form-input" id="patientName" placeholder="e.g. PAT-9281-X"/>
                     </div>
-                    <div class="form-row" style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                    <div class="form-row">
                         <div class="form-group">
-                            <label for="patientAge">Age / Gender</label>
+                            <label for="patientAge">Age / Sex</label>
                             <input type="text" class="form-input" id="patientAge" placeholder="e.g. 45 M"/>
                         </div>
                         <div class="form-group">
-                            <label for="anatomicalSite">Anatomical Joint</label>
+                            <label for="anatomicalSite">Joint / Site</label>
                             <select class="form-select" id="anatomicalSite">
                                 <option value="Proximal Femur">Proximal Femur</option>
                                 <option value="Distal Femur">Distal Femur</option>
@@ -1491,361 +1385,284 @@
                     </div>
                 </div>
 
-                <div style="border-bottom: 1px dashed var(--border-glow); margin: 6px 0;"></div>
+                <div class="divider"></div>
 
-                <!-- Drag & Drop Uploader -->
+                <!-- Upload Drop Zone -->
                 <div class="drop-zone" id="uploadDropZone">
-                    <div class="drop-icon-container">📤</div>
-                    <h4>DRAG & DROP X-RAY</h4>
-                    <p>Click to browse local files<br/><em>PNG, JPG, BMP, WEBP (Max 16MB)</em></p>
+                    <div class="drop-icon-container">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+                    </div>
+                    <h4>Upload bone X-ray</h4>
+                    <p>Drag & drop or click to browse<br/>JPG, PNG, BMP, or WEBP (under 4.5 MB)</p>
                     <input type="file" id="fileField" accept=".jpg,.jpeg,.png,.bmp,.webp" style="display: none;"/>
                 </div>
 
-                <!-- Selected File Display -->
+                <!-- Selected File Pill -->
                 <div class="file-info-pill" id="fileInfoDisplay">
-                    <span style="font-size: 16px;">📄</span>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/></svg>
                     <div class="file-info-text" id="fileInfoText">—</div>
-                    <button class="remove-file-btn" onclick="clearSelectedFile()" title="Clear file">✕</button>
+                    <button class="remove-file-btn" onclick="clearSelectedFile()" title="Remove file">✕</button>
                 </div>
 
-                <!-- Diagnostic Guidelines guidelines -->
                 <div class="guidelines-panel">
-                    <h5>Scanning Protocol</h5>
+                    <h5>Image tips</h5>
                     <ul>
-                        <li>Ensure clear visual contrast of bone margins</li>
-                        <li>Crop out irrelevant metal implants or markers</li>
-                        <li>Avoid heavily compressed radiological scan formats</li>
+                        <li>Use clear contrast around bone margins</li>
+                        <li>Avoid cropping out the joint area</li>
+                        <li>Prefer uncompressed PNG or high-res JPG</li>
                     </ul>
                 </div>
             </div>
         </div>
 
-        <!-- COLUMN 2: Medical Viewer (Center) -->
+        <!-- COLUMN 2: PACS Radiograph Visualizer -->
         <div class="glass-card visualizer-card">
-            <div class="card-header" style="justify-content: space-between; align-items: center; display: flex; flex-wrap: wrap; gap: 10px;">
-                <div class="card-title">Radiological Visualizer</div>
+            <div class="card-header">
+                <div class="card-title">Radiograph Viewer</div>
                 <div class="view-controls" id="viewControls">
                     <button class="btn-toggle active" id="btnViewOriginal" onclick="setViewMode('original')">Original</button>
-                    <button class="btn-toggle" id="btnViewHeatmap" onclick="setViewMode('heatmap')">AI Heatmap</button>
+                    <button class="btn-toggle" id="btnViewHeatmap" onclick="setViewMode('heatmap')">Grad-CAM</button>
                 </div>
-                <div class="card-subtitle">STEP 02</div>
+                <div class="card-subtitle">Step 2</div>
             </div>
-            
+
             <div class="visualizer-body" id="visualizerBody">
-                <!-- HUD graphic reticles -->
                 <div class="hud-corner tl"></div>
                 <div class="hud-corner tr"></div>
                 <div class="hud-corner bl"></div>
                 <div class="hud-corner br"></div>
-
-                <!-- Laser Scan Line -->
                 <div class="laser-sweep" id="laserScanner"></div>
-                
-                <!-- Medical Grid overlay -->
-                <div class="medical-grid"></div>
 
-                <!-- Empty visualizer placeholder -->
                 <div class="placeholder-text" id="visualizerPlaceholder">
-                    <div class="placeholder-logo">🩻</div>
-                    <h3 style="font-family: var(--font-header); font-size: 14px; font-weight: 500; letter-spacing: 0.5px; color: #fff;">No Radiograph Loaded</h3>
-                    <p style="font-size: 11px; max-width: 260px; line-height: 1.5;">Patient radiograph will appear in this diagnostic viewport upon intake upload.</p>
+                    <div class="placeholder-logo">
+                        <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.086-3.086a2 2 0 0 0-2.828 0L6 21"/></svg>
+                    </div>
+                    <h3>No radiograph loaded</h3>
+                    <p>Upload a bone X-ray from the left panel to preview it and run YOLOv8 analysis.</p>
                 </div>
 
-                <!-- Live preview image -->
-                <img id="previewImage" alt="Radiograph Visualizer preview" onerror="this.style.display='none'; visualizerPlaceholder.style.display='flex'; logToConsole('Stored radiograph image is unavailable on server disk.', 'amber');"/>
+                <img id="previewImage" alt="Radiograph preview" onerror="this.style.display='none'; visualizerPlaceholder.style.display='flex'; logToConsole('Stored radiograph image is unavailable on server disk.', 'amber');"/>
 
-                <!-- Actively scanning spinner screen -->
                 <div class="scan-curtain" id="loadingOverlay">
                     <div class="spinner-ring"></div>
-                    <h4>Executing YOLOv8 Neural Diagnostic...</h4>
+                    <h4>Analyzing radiograph with YOLOv8...</h4>
                 </div>
             </div>
 
-            <!-- Visualizer controls footer bar -->
             <div class="action-bar">
-                <button class="btn btn-outline" id="resetBtn" onclick="clearSelectedFile()" disabled>↩ Reset</button>
+                <button class="btn btn-outline" id="resetBtn" onclick="clearSelectedFile()" disabled>
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+                    Reset
+                </button>
                 <button class="btn btn-primary" id="analyzeBtn" onclick="executeNeuralAnalysis()" disabled>
-                    ⚡ Run AI Diagnostics
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"/></svg>
+                    Run AI Analysis
                 </button>
             </div>
         </div>
 
-        <!-- COLUMN 3: Clinical AI Insights & Results -->
+        <!-- COLUMN 3: Diagnostic Results & Insights -->
         <div class="glass-card insights-card" id="insightsPanel">
-            <div class="card-header" style="justify-content: space-between; align-items: center; display: flex; flex-wrap: wrap; gap: 10px;">
-                <div class="card-title">Neural Diagnostic Insights</div>
+            <div class="card-header">
+                <div class="card-title">Results & Insights</div>
                 <div class="view-controls" id="langControls" style="display: flex;">
                     <button class="btn-toggle active" id="btnLangEN" onclick="setVoiceLanguage('en')">EN</button>
                     <button class="btn-toggle" id="btnLangHI" onclick="setVoiceLanguage('hi')">HI</button>
                 </div>
-                <div class="card-subtitle">STEP 03</div>
+                <div class="card-subtitle">Step 3</div>
             </div>
-            <div class="card-body" style="gap: 16px;">
-                
-                <!-- Clinical Diagnostics Log console -->
-                <div class="clinical-log" id="consoleLogger">
-                    <div class="log-line cyan">[SYSTEM INITIALIZED] Standing by for clinical radiograph...</div>
+            <div class="card-body">
+
+                <!-- Empty State -->
+                <div id="resultsEmptyState">
+                    <div style="width:48px;height:48px;border-radius:12px;background:#f1f5f9;display:flex;align-items:center;justify-content:center;color:#94a3b8;margin-bottom:4px;">
+                        <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+                    </div>
+                    <h5 style="font-size: 13.5px; font-weight: 600; color: var(--text-primary);">Ready for analysis</h5>
+                    <p style="font-size: 12px; max-width: 240px; line-height: 1.5; color: var(--text-muted);">Prediction confidence, Grad-CAM highlights, and clinical recommendations will appear here.</p>
                 </div>
 
-                <!-- Empty State for results -->
-                <div id="resultsEmptyState" style="text-align: center; padding: 40px 20px; color: var(--text-muted); flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px;">
-                    <span style="font-size: 32px; opacity: 0.4;">📊</span>
-                    <h5 style="font-size: 12px; font-weight: 600; color: var(--text-secondary); text-transform: uppercase;">Awaiting Analysis</h5>
-                    <p style="font-size: 11px; max-width: 220px; line-height: 1.5;">Execute the AI Diagnostic scan to generate neural predictions and telemetry logs.</p>
-                </div>
-
-                <!-- DIAGNOSTICS RESULTS BLOCK (Revealed upon scan success) -->
+                <!-- Results Block -->
                 <div class="diagnostic-result" id="resultsBlock">
-                    
-                    <!-- Core diagnosis verdict banner -->
-                    <div class="verdict-banner" id="verdictBanner" style="position: relative; display: flex; align-items: center; justify-content: space-between;">
-                        <div style="display: flex; align-items: center; gap: 16px; flex: 1;">
+
+                    <div class="verdict-banner" id="verdictBanner">
+                        <div style="display: flex; align-items: center; gap: 12px; flex: 1;">
                             <div class="verdict-icon-lg" id="verdictIcon">⚠️</div>
                             <div class="verdict-details">
-                                <h3 id="verdictHeadline">MALIGNANT SIGNATURE DETECTED</h3>
-                                <p id="verdictSubText">Significant indicators of osteosarcoma/malignancy found.</p>
+                                <h3 id="verdictHeadline">MALIGNANT PATTERN DETECTED</h3>
+                                <p id="verdictSubText">Significant indicators found.</p>
                             </div>
                         </div>
-                        <button class="btn-voice-repeat" id="btnVoiceRepeat" onclick="repeatTelemetryVoice()" title="Repeat Voice Telemetry" style="background: rgba(255, 255, 255, 0.08); border: 1px solid rgba(255, 255, 255, 0.15); border-radius: 50%; width: 34px; height: 34px; display: flex; align-items: center; justify-content: center; color: inherit; cursor: pointer; transition: all 0.2s ease; outline: none; flex-shrink: 0;">
-                            🔊
+                        <button class="btn-voice-repeat" id="btnVoiceRepeat" onclick="repeatTelemetryVoice()" title="Read verdict aloud">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/><path d="M19.07 4.93a10 10 0 0 1 0 14.14"/></svg>
                         </button>
                     </div>
 
-                    <!-- Neural confidence radial gauge and metrics -->
                     <div class="metric-block-grid">
                         <div class="radial-gauge">
                             <svg>
                                 <circle class="circle-bg" cx="40" cy="40" r="36"/>
                                 <circle class="circle-fill" id="radialCircle" cx="40" cy="40" r="36"/>
                             </svg>
-                            <span class="radial-value" id="radialPercent">0.0%</span>
+                            <span class="radial-value" id="radialPercent">0%</span>
                         </div>
                         <div class="radial-label-details">
                             <div class="stat-row">
-                                <span class="stat-label">Model Confidence</span>
+                                <span class="stat-label">Confidence</span>
                                 <span class="stat-value" id="metricConfidence">0.0%</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">Inference Time</span>
-                                <span class="stat-value" id="metricLatency">45 ms</span>
+                                <span class="stat-label">Response time</span>
+                                <span class="stat-value" id="metricLatency">—</span>
                             </div>
                             <div class="stat-row">
-                                <span class="stat-label">Patient Ref ID</span>
+                                <span class="stat-label">Patient ID</span>
                                 <span class="stat-value" id="metricRefId">PAT-000</span>
                             </div>
                         </div>
                     </div>
 
-                    <!-- Probability distribution list -->
                     <div class="distribution-list">
-                        <h4 style="font-size: 10px; text-transform: uppercase; color: var(--text-secondary); letter-spacing: 1px;">Class Density Distribution</h4>
-                        
-                        <div id="neuralDensityBars">
-                            <!-- Dynamic bar lists injected here -->
-                        </div>
+                        <h4>Class Probabilities</h4>
+                        <div id="neuralDensityBars"></div>
                     </div>
 
-                    <!-- ✨ GEMINI CLINICAL ASSISTANT PANEL -->
-                    <div class="gemini-insights-container" id="geminiInsightsContainer" style="display: flex; flex-direction: column; gap: 10px; border: 1px solid rgba(0, 240, 255, 0.15); border-radius: 8px; padding: 12px; background: rgba(3, 7, 13, 0.4); margin-bottom: 12px;">
-                        <div class="gemini-insights-hdr" style="display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid rgba(0, 240, 255, 0.1); padding-bottom: 6px; margin-bottom: 6px;">
-                            <span style="font-family: var(--font-header); font-weight: 700; color: var(--cyan); display: flex; align-items: center; gap: 6px; font-size: 11px; letter-spacing: 1px;">
-                                ✨ GEMINI CLINICAL ASSISTANT
+                    <!-- Gemini Clinical Assistant -->
+                    <div class="gemini-insights-container" id="geminiInsightsContainer">
+                        <div class="gemini-insights-hdr">
+                            <span class="gemini-hdr-title">
+                                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#0284c7" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m12 3-1.912 5.813a2 2 0 0 1-1.275 1.275L3 12l5.813 1.912a2 2 0 0 1 1.275 1.275L12 21l1.912-5.813a2 2 0 0 1 1.275-1.275L21 12l-5.813-1.912a2 2 0 0 1-1.275-1.275L12 3Z"/></svg>
+                                Gemini Clinical Assistant
                             </span>
-                            <span id="geminiStatusIndicator" style="font-size: 9px; font-family: var(--font-mono); font-weight: 700; color: var(--text-muted); background: rgba(255,255,255,0.05); padding: 2px 6px; border-radius: 4px; letter-spacing: 0.5px;">
-                                OFFLINE
-                            </span>
+                            <span id="geminiStatusIndicator">OFFLINE</span>
                         </div>
-                        
-                        <div class="gemini-insights-content" style="font-size: 11px; line-height: 1.5; color: var(--text-secondary);">
-                            
-                            <!-- Static empty placeholder with click action -->
-                            <div id="geminiStaticPlaceholder" style="display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 15px; text-align: center; gap: 8px; color: var(--text-muted);">
-                                <span id="geminiPlaceholderText">Awaiting scan data to run telemetry clinical correlation...</span>
-                                <button class="btn btn-outline" id="btnTriggerGemini" style="width: 100%; padding: 8px; font-size: 11px; border-color: var(--cyan); color: var(--cyan); display: none; margin-top: 4px;" onclick="runGeminiConsultation()">
-                                    ✨ Consult Gemini Clinical AI
+
+                        <div class="gemini-insights-content">
+                            <div id="geminiStaticPlaceholder" style="display: flex; flex-direction: column; align-items: center; text-align: center; gap: 10px; padding: 10px 4px; color: var(--text-muted); font-size: 12px;">
+                                <span id="geminiPlaceholderText">Run a scan to unlock bilingual clinical insights.</span>
+                                <button class="btn btn-outline" id="btnTriggerGemini" style="width: 100%; display: none; border-color: var(--cyan); color: var(--cyan);" onclick="runGeminiConsultation()">
+                                    Generate Clinical Insights
                                 </button>
                             </div>
 
-                            <!-- Loading state -->
-                            <div id="geminiLoading" style="display: none; flex-direction: column; align-items: center; justify-content: center; padding: 20px 0; gap: 8px; text-align: center;">
+                            <div id="geminiLoading" style="display: none; flex-direction: column; align-items: center; justify-content: center; padding: 18px 0; gap: 10px;">
                                 <div class="gemini-spinner"></div>
-                                <span style="font-family: var(--font-mono); font-size: 9px; color: var(--cyan); letter-spacing: 1px;">CONSULTING GEMINI CLINICAL LAYERS...</span>
+                                <span style="font-size: 12px; color: var(--text-secondary);">Generating clinical summary...</span>
                             </div>
-                            
-                            <!-- Dynamic Results Panel -->
+
                             <div id="geminiResultsBlock" style="display: none; flex-direction: column; gap: 12px;">
-                                
-                                <!-- Observations Segment -->
                                 <div class="gemini-segment">
-                                    <h5 style="font-family: var(--font-header); font-weight: 700; color: var(--text-primary); margin-bottom: 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
-                                        👁️ Medical Observations
-                                    </h5>
-                                    <p id="geminiObservations" style="color: var(--text-primary); font-size: 10.5px; font-weight: 400; padding-left: 6px; border-left: 2px solid var(--cyan); line-height: 1.4;"></p>
+                                    <h5 style="color: var(--cyan);">Observations</h5>
+                                    <p id="geminiObservations"></p>
                                 </div>
-                                
-                                <!-- Precautions Segment -->
+
                                 <div class="gemini-segment">
-                                    <h5 style="font-family: var(--font-header); font-weight: 700; color: var(--amber); margin-bottom: 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
-                                        ⚠️ Critical Precautions
-                                    </h5>
-                                    <ul id="geminiPrecautions" style="list-style-type: none; margin: 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 3px;">
-                                        <!-- Dynamic bullets -->
-                                    </ul>
+                                    <h5 style="color: var(--amber);">Precautions</h5>
+                                    <ul id="geminiPrecautions" style="list-style: none; display: flex; flex-direction: column; gap: 5px;"></ul>
                                 </div>
-                                
-                                <!-- Recommendations Segment -->
+
                                 <div class="gemini-segment">
-                                    <h5 style="font-family: var(--font-header); font-weight: 700; color: var(--emerald); margin-bottom: 4px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
-                                        📋 Clinical Recommendations
-                                    </h5>
-                                    <ul id="geminiRecommendations" style="list-style-type: none; margin: 0; padding: 0 0 0 4px; display: flex; flex-direction: column; gap: 3px;">
-                                        <!-- Dynamic bullets -->
-                                    </ul>
+                                    <h5 style="color: var(--emerald);">Recommendations</h5>
+                                    <ul id="geminiRecommendations" style="list-style: none; display: flex; flex-direction: column; gap: 5px;"></ul>
                                 </div>
-                                
-                                <!-- AI Clinical Co-Pilot Chatbot Segment -->
-                                <div class="gemini-segment" style="border-top: 1px solid rgba(0, 240, 255, 0.15); padding-top: 10px; margin-top: 8px;">
-                                    <h5 style="font-family: var(--font-header); font-weight: 700; color: var(--cyan); margin-bottom: 6px; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.5px; display: flex; align-items: center; gap: 4px;">
-                                        ✨ AI Clinical Co-Pilot
-                                    </h5>
-                                    
-                                    <div id="chatMessages" class="chat-messages-container" style="height: 160px; max-height: 160px; border: 1px solid rgba(0, 240, 255, 0.1); border-radius: 6px; background: rgba(3, 7, 13, 0.5); padding: 8px; overflow-y: auto; display: flex; flex-direction: column; gap: 8px; margin-bottom: 6px;">
+
+                                <div class="gemini-segment" style="border-top: 1px solid var(--border); padding-top: 12px;">
+                                    <h5 style="color: var(--text-primary); margin-bottom: 8px;">AI Co-Pilot Chat</h5>
+                                    <div id="chatMessages" class="chat-messages-container">
                                         <div class="chat-message ai">
                                             <div class="chat-bubble">
-                                                Hello! I am your <strong>OsteoScan AI Co-Pilot</strong>, fully integrated and aware of this case telemetry. How can I assist you with clinical correlations or staging guidelines today?
+                                                Hello! I am your <strong>OsteoScan AI Co-Pilot</strong>. Ask me anything about this scan's findings, next steps, or precautions.
                                             </div>
-                                            <div class="chat-timestamp">System</div>
+                                            <div class="chat-timestamp">Assistant</div>
                                         </div>
                                     </div>
-                                    
-                                    <div class="chat-input-bar" style="display: flex; gap: 6px; align-items: center; padding: 0; background: none; border: none;">
-                                        <input type="text" id="chatInputField" placeholder="Ask AI Co-Pilot about this case..." onkeydown="handleChatKeyDown(event)" style="flex: 1; padding: 6px 10px; font-size: 10.5px; background: rgba(255,255,255,0.03); border: 1px solid rgba(0, 240, 255, 0.15); border-radius: 4px; color: var(--text-primary); outline: none;" />
-                                        <button id="btnSendChat" onclick="sendChatMessage()" style="background: rgba(0, 240, 255, 0.1); border: 1px solid rgba(0, 240, 255, 0.25); color: var(--cyan); border-radius: 4px; width: 28px; height: 28px; display: flex; align-items: center; justify-content: center; cursor: pointer;">
-                                            <span>🚀</span>
+                                    <div class="chat-input-bar">
+                                        <input type="text" id="chatInputField" placeholder="Ask about this case..." onkeydown="handleChatKeyDown(event)"/>
+                                        <button id="btnSendChat" onclick="sendChatMessage()" title="Send">
+                                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/></svg>
                                         </button>
                                     </div>
                                 </div>
-                                
-                                <!-- Simulation Indicator Badge -->
-                                <div id="geminiSimulatedWarning" style="display: none; background: rgba(245, 158, 11, 0.08); border: 1px solid rgba(245, 158, 11, 0.2); border-radius: 4px; padding: 6px; font-size: 9px; color: var(--amber); text-align: center; font-family: var(--font-main); margin-top: 4px; line-height: 1.3;">
-                                    ⚠️ <strong>SIMULATION FALLBACK MODE</strong><br>
-                                    Provide the GEMINI_API_KEY environment variable on your backend server to initialize live Gemini 2.5 Flash connections.
+
+                                <div id="geminiSimulatedWarning">
+                                    <strong>Demo Mode:</strong> Add <code>GEMINI_API_KEY</code> on the server to switch from simulated notes to live Gemini 2.5 Flash.
                                 </div>
-                                
                             </div>
                         </div>
                     </div>
 
-                    <!-- Radiologist custom case notes notebook -->
+                    <!-- Clinical Notes -->
                     <div class="notes-notebook">
                         <div class="notes-notebook-hdr">
-                            <span>Clinical Observation Journal</span>
-                            <span id="saveStatusIndicator" style="font-size: 10px; color: var(--text-muted);">Self-Saving</span>
+                            <span>Clinician Notes</span>
+                            <span id="saveStatusIndicator" style="font-size: 11px; font-weight: 500; color: var(--text-muted);">Auto-saving</span>
                         </div>
-                        <textarea class="notebook-input" id="radiologistNotes" placeholder="Radiologist: Input clinical notes, observations, or case confirmation details here..."></textarea>
+                        <textarea class="notebook-input" id="radiologistNotes" placeholder="Add clinical observations or follow-up notes..."></textarea>
                     </div>
 
-                    <!-- Post-scan actions -->
-                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 4px;">
-                        <button class="btn btn-outline" style="padding: 10px; display: flex; align-items: center; justify-content: center; gap: 6px;" onclick="downloadClinicalReport()">
-                            📥 Download Report
+                    <!-- Actions -->
+                    <div style="display: grid; grid-template-columns: 1fr 1fr; gap: 10px;">
+                        <button class="btn btn-outline" onclick="downloadClinicalReport()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                            PDF Report
                         </button>
-                        <button class="btn btn-primary" style="padding: 10px;" onclick="clearSelectedFile()">
-                            Scan Next
-                        </button>
-                        <button class="btn btn-outline" style="grid-column: span 2; padding: 8px; font-size: 11px; color: var(--text-secondary); border-color: rgba(255,255,255,0.05);" onclick="window.print()">
-                            🖨️ Print Clinical Worksheet
+                        <button class="btn btn-primary" onclick="clearSelectedFile()">New Scan</button>
+                        <button class="btn btn-outline" style="grid-column: span 2; font-size: 12px;" onclick="window.print()">
+                            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 6 2 18 2 18 9"/><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><rect width="12" height="8" x="6" y="14"/></svg>
+                            Print Worksheet
                         </button>
                     </div>
-
                 </div>
 
-                <!-- Error Display Banner -->
+                <!-- Error Banner -->
                 <div class="error-banner" id="errorDisplay"></div>
 
+                <!-- Collapsible Activity Log (clean & unobtrusive) -->
+                <details class="log-details">
+                    <summary>
+                        <span>Activity Log</span>
+                        <span style="font-size:10px;color:var(--text-muted);">Toggle</span>
+                    </summary>
+                    <div class="clinical-log" id="consoleLogger">
+                        <div class="log-line cyan">[READY] Standing by for clinical radiograph...</div>
+                    </div>
+                </details>
             </div>
         </div>
 
-        <!-- FULL-WIDTH COLUMN: Diagnostic Case History Log -->
-        <div class="glass-card" style="grid-column: 1 / -1; margin-top: 10px;">
-            <div class="card-header" style="display: flex; justify-content: space-between; align-items: center;">
+        <!-- FULL-WIDTH: Case History Table -->
+        <div class="glass-card" style="grid-column: 1 / -1;">
+            <div class="card-header">
                 <div>
-                    <div class="card-title">🗂️ Clinical Diagnostic Case History</div>
-                    <div class="card-subtitle">ARCHIVE SCAN RECORDS</div>
+                    <div class="card-title">Case History</div>
                 </div>
-                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 11px; margin: 0; font-family: var(--font-mono); border-color: rgba(0, 240, 255, 0.2);" onclick="loadScanHistory()">
-                    🔄 Refresh Logs
+                <button class="btn btn-outline" style="padding: 6px 12px; font-size: 12px;" onclick="loadScanHistory()">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/><path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"/><path d="M16 16h5v5"/></svg>
+                    Refresh
                 </button>
             </div>
             <div class="card-body" style="padding: 0;">
-                <div id="historyEmptyState" style="padding: 40px; text-align: center; color: var(--text-muted);">
-                    <div style="font-size: 32px; margin-bottom: 12px; opacity: 0.5;">🗂️</div>
-                    <div>No diagnostic scan records logged in this session yet. Perform an AI scan to record patient cases.</div>
+                <div id="historyEmptyState" style="padding: 44px 20px; text-align: center; color: var(--text-muted); font-size: 13px;">
+                    <div style="width:44px;height:44px;border-radius:12px;background:#f1f5f9;display:inline-flex;align-items:center;justify-content:center;color:#94a3b8;margin-bottom:10px;">
+                        <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></svg>
+                    </div>
+                    <div>No scans logged yet. Run your first X-ray analysis to see it here.</div>
                 </div>
                 <div id="historyTableContainer" style="display: none; width: 100%; overflow-x: auto;">
-                    <style>
-                        .history-table {
-                            width: 100%;
-                            border-collapse: collapse;
-                            text-align: left;
-                            font-size: 13px;
-                        }
-                        .history-table th {
-                            padding: 12px 20px;
-                            font-family: var(--font-mono);
-                            color: var(--text-secondary);
-                            font-weight: 500;
-                            font-size: 10px;
-                            letter-spacing: 0.5px;
-                            border-bottom: 1px solid rgba(255,255,255,0.08);
-                            background: rgba(0,0,0,0.15);
-                        }
-                        .history-table td {
-                            padding: 14px 20px;
-                            border-bottom: 1px solid rgba(255,255,255,0.03);
-                            color: var(--text-primary);
-                            font-family: var(--font-main);
-                        }
-                        .history-table tr:hover {
-                            background: rgba(0, 240, 255, 0.02);
-                        }
-                        .badge {
-                            padding: 4px 8px;
-                            border-radius: 4px;
-                            font-family: var(--font-mono);
-                            font-size: 9px;
-                            font-weight: 700;
-                            letter-spacing: 0.5px;
-                            text-transform: uppercase;
-                            display: inline-block;
-                        }
-                        .badge-cancer {
-                            background: rgba(245, 158, 11, 0.1);
-                            border: 1px solid rgba(245, 158, 11, 0.3);
-                            color: var(--amber);
-                        }
-                        .badge-normal {
-                            background: rgba(16, 185, 129, 0.1);
-                            border: 1px solid rgba(16, 185, 129, 0.3);
-                            color: var(--emerald);
-                        }
-                    </style>
                     <table class="history-table">
                         <thead>
                             <tr>
-                                <th>CASE ID</th>
-                                <th>TIMESTAMP</th>
-                                <th>PATIENT ID / NAME</th>
-                                <th>AGE/GENDER</th>
-                                <th>ANATOMICAL JOINT</th>
-                                <th>DIAGNOSIS</th>
-                                <th>CONFIDENCE</th>
-                                <th style="text-align: right; padding-right: 25px;">ACTIONS</th>
+                                <th>Case ID</th>
+                                <th>Date & Time</th>
+                                <th>Patient</th>
+                                <th>Age / Sex</th>
+                                <th>Joint / Site</th>
+                                <th>Result</th>
+                                <th>Confidence</th>
+                                <th style="text-align: right; padding-right: 20px;">Actions</th>
                             </tr>
                         </thead>
-                        <tbody id="historyTableBody">
-                            <!-- Injected dynamically -->
-                        </tbody>
+                        <tbody id="historyTableBody"></tbody>
                     </table>
                 </div>
             </div>
@@ -1853,17 +1670,20 @@
 
     </div><!-- /dashboard-grid -->
 
-    <!-- Footer Medical Disclaimer -->
+    <!-- Footer Disclaimer -->
     <footer>
-        <span class="disclaimer-icon">⚕</span>
-        <div class="disclaimer-text">
-            <strong>Clinical Safety Disclaimer:</strong> This machine learning model represents experimental radiological decision-support telemetry. It is <strong>NOT a certified medical diagnosis utility</strong>. All diagnostics outputs must be clinically cross-validated and signed off by a licensed radiologist or oncologist prior to clinical action.
+        <span class="disclaimer-icon">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+        </span>
+        <div>
+            <strong>Clinical Safety Disclaimer:</strong> OsteoScan AI is an educational and research decision-support tool, <strong>not a certified medical device</strong>. All outputs must be reviewed and confirmed by a licensed radiologist or oncologist prior to any clinical action.
         </div>
     </footer>
 
 </div>
 
 <!-- Interactive Diagnostic Logic Scripts -->
+
 <script>
     let currentCaseId = null;
     let activeScanHistory = [];
@@ -1954,16 +1774,16 @@
             
             if (data.model_loaded) {
                 systemStatusDot.className = 'status-dot';
-                systemStatusText.textContent = 'NEURAL ENGINE ONLINE';
+                systemStatusText.textContent = 'Model Online';
                 logToConsole("YOLOv8 Classify Neural model loaded and online. Core operational. ✅", "emerald");
             } else {
                 systemStatusDot.className = 'status-dot warn';
-                systemStatusText.textContent = 'WEIGHTS FAULT';
+                systemStatusText.textContent = 'Model Missing';
                 logToConsole("Neural weights core file best.pt not found on backend. Place weights in weights/best.pt ⚠️", "amber");
             }
         } catch (error) {
             systemStatusDot.className = 'status-dot danger';
-            systemStatusText.textContent = 'NEURAL ENGINE OFFLINE';
+            systemStatusText.textContent = 'Server Offline';
             logToConsole("Neural engine connection failed. Ensure backend Flask server is running. ❌", "rose");
         }
     }
@@ -2236,7 +2056,7 @@
         document.body.classList.add('emergency-active');
         
         systemStatusDot.className = 'status-dot'; // Body overrides to rose/emergency
-        systemStatusText.textContent = '🚨 EMERGENCY SYSTEM ALERT 🚨';
+        systemStatusText.textContent = 'High-risk finding detected';
         systemStatusText.style.color = 'var(--rose)';
         
         logToConsole("🚨 [CRITICAL ALERT] DEEP NEURAL THREAT LEVEL EXCEEDED!", "rose");
@@ -2802,7 +2622,7 @@
                 const confVal = Number(item.confidence || 0).toFixed(1);
                 const safeCaseId = escapeHtml(item.case_id);
                 const insightsLink = (item.gemini_analysis && serverData.some(s => s.case_id === item.case_id))
-                    ? `<a class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(16,185,129,0.3); color: var(--emerald); text-decoration: none;" href="/case/${encodeURIComponent(item.case_id)}/insights">✨ Insights</a>`
+                    ? `<a class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; margin: 0 4px 0 0; border-color: var(--emerald-border); background: var(--emerald-bg); color: var(--emerald); text-decoration: none;" href="/case/${encodeURIComponent(item.case_id)}/insights">Insights</a>`
                     : '';
                 
                 const tr = document.createElement('tr');
@@ -2813,14 +2633,14 @@
                     <td>${escapeHtml(item.patient_age)}</td>
                     <td style="color: var(--text-secondary);">${escapeHtml(item.anatomical_site)}</td>
                     <td><span class="${badgeClass}">${formattedVerdict}</span></td>
-                    <td style="font-family: var(--font-mono); font-weight: 700; color: ${isCancer ? 'var(--amber)' : 'var(--emerald)'};">${confVal}%</td>
-                    <td style="text-align: right; padding-right: 25px; white-space: nowrap;">
+                    <td style="font-family: var(--font-mono); font-weight: 700; color: ${isCancer ? 'var(--rose)' : 'var(--emerald)'};">${confVal}%</td>
+                    <td style="text-align: right; padding-right: 20px; white-space: nowrap;">
                         ${insightsLink}
-                        <button class="btn btn-outline" style="padding: 4px 10px; font-size: 10px; margin: 0 4px 0 0; font-family: var(--font-mono); border-color: rgba(0,240,255,0.2);" data-action="review">
-                            🗂️ Review
+                        <button class="btn btn-outline" style="padding: 5px 10px; font-size: 11.5px; margin: 0 4px 0 0;" data-action="review">
+                            Review
                         </button>
-                        <button class="btn btn-outline btn-delete" style="padding: 4px 10px; font-size: 10px; margin: 0; font-family: var(--font-mono); border-color: rgba(244,63,94,0.3); color: var(--rose);" data-action="delete">
-                            🗑️ Delete
+                        <button class="btn btn-outline btn-delete" style="padding: 5px 10px; font-size: 11.5px; margin: 0; border-color: var(--rose-border); color: var(--rose);" data-action="delete">
+                            Delete
                         </button>
                     </td>
                 `;
