@@ -3,106 +3,90 @@
 <head>
     <meta charset="UTF-8"/>
     <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
-    <title>OsteoScan AI — Sign In</title>
+    <title>OsteoScan AI — Bone Radiography Intelligence</title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"/>
 
     <style>
         :root {
-            --bg-page: #f8fafc;
-            --surface: #ffffff;
-            --hero-bg: #0f172a;
-            --border: #e2e8f0;
-            --border-focus: #0284c7;
-            --primary: #0284c7;
-            --primary-hover: #0369a1;
-            --primary-soft: #e0f2fe;
-            --danger: #dc2626;
-            --danger-bg: #fef2f2;
-            --danger-border: #fecaca;
-            --text-primary: #0f172a;
-            --text-secondary: #475569;
-            --text-muted: #94a3b8;
-            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            --bg-obsidian: #080b12;
+            --surface: rgba(16, 22, 34, 0.78);
+            --surface-solid: #101622;
+            --border: rgba(255, 255, 255, 0.08);
+            --border-hover: rgba(45, 212, 191, 0.35);
+            --teal: #2dd4bf;
+            --sky: #38bdf8;
+            --coral: #fb7185;
+            --coral-bg: rgba(251, 113, 133, 0.1);
+            --coral-border: rgba(251, 113, 133, 0.3);
+            --text-primary: #f4f6fa;
+            --text-secondary: #9aa4b6;
+            --text-muted: #647084;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-display: 'Space Grotesk', 'Inter', sans-serif;
+            --font-mono: 'JetBrains Mono', ui-monospace, monospace;
         }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
             font-family: var(--font-sans);
-            background: var(--bg-page);
+            background: var(--bg-obsidian);
             color: var(--text-primary);
             min-height: 100vh;
             display: grid;
-            grid-template-columns: 1.1fr 1fr;
+            grid-template-columns: 1.15fr 1fr;
+            overflow-x: hidden;
+            position: relative;
         }
 
-        /* Left Brand Showcase Panel */
+        /* Atmospheric Obsidian Auroras */
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(640px circle at 18% 22%, rgba(45, 212, 191, 0.14), transparent 60%),
+                radial-gradient(580px circle at 78% 76%, rgba(56, 189, 248, 0.10), transparent 60%),
+                radial-gradient(480px circle at 52% 10%, rgba(99, 102, 241, 0.10), transparent 65%);
+            pointer-events: none;
+            z-index: 0;
+        }
+
+        /* Left Creative Showcase */
         .hero-panel {
             position: relative;
-            background: linear-gradient(155deg, #0b1220 0%, #0f172a 55%, #0c4a6e 100%);
-            color: #f8fafc;
-            padding: 48px 56px;
+            z-index: 1;
+            padding: 44px 52px;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            overflow: hidden;
-        }
-
-        .hero-panel::before {
-            content: '';
-            position: absolute;
-            width: 520px;
-            height: 520px;
-            right: -180px;
-            top: -140px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(56, 189, 248, 0.18) 0%, transparent 65%);
-            pointer-events: none;
-        }
-
-        .hero-panel::after {
-            content: '';
-            position: absolute;
-            width: 440px;
-            height: 440px;
-            left: -160px;
-            bottom: -160px;
-            border-radius: 50%;
-            background: radial-gradient(circle, rgba(20, 184, 166, 0.14) 0%, transparent 65%);
-            pointer-events: none;
+            border-right: 1px solid var(--border);
         }
 
         .hero-brand {
-            position: relative;
-            z-index: 1;
             display: flex;
             align-items: center;
             gap: 12px;
         }
 
         .brand-mark {
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #0ea5e9, #0d9488);
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 100%);
             display: flex;
             align-items: center;
             justify-content: center;
-            box-shadow: 0 8px 20px rgba(14, 165, 233, 0.35);
-            flex-shrink: 0;
+            color: #06131a;
+            box-shadow: 0 8px 28px rgba(45, 212, 191, 0.3);
         }
 
         .brand-name {
             font-family: var(--font-display);
-            font-size: 18px;
+            font-size: 19px;
             font-weight: 700;
             letter-spacing: -0.02em;
             color: #fff;
@@ -110,121 +94,156 @@
 
         .brand-tag {
             font-size: 11px;
-            color: #94a3b8;
-            font-weight: 500;
+            color: var(--text-muted);
+            font-family: var(--font-mono);
+            letter-spacing: 0.04em;
         }
 
-        .hero-content {
-            position: relative;
-            z-index: 1;
-            max-width: 460px;
+        .hero-center {
             display: flex;
             flex-direction: column;
-            gap: 24px;
+            gap: 28px;
+            max-width: 540px;
+            margin: 20px 0;
         }
 
-        .hero-pill {
+        .hero-badge {
             display: inline-flex;
             align-items: center;
             gap: 8px;
             width: fit-content;
-            padding: 6px 12px;
+            padding: 6px 13px;
             border-radius: 999px;
-            background: rgba(56, 189, 248, 0.12);
-            border: 1px solid rgba(56, 189, 248, 0.28);
-            color: #7dd3fc;
+            background: rgba(45, 212, 191, 0.08);
+            border: 1px solid rgba(45, 212, 191, 0.25);
+            color: #5eead4;
             font-size: 12px;
             font-weight: 500;
         }
 
-        .hero-pill .dot {
-            width: 6px;
-            height: 6px;
+        .hero-badge .pulse-dot {
+            width: 7px;
+            height: 7px;
             border-radius: 50%;
-            background: #38bdf8;
+            background: #2dd4bf;
+            box-shadow: 0 0 12px #2dd4bf;
         }
 
-        .hero-content h1 {
+        .hero-center h1 {
             font-family: var(--font-display);
-            font-size: 38px;
-            line-height: 1.15;
-            font-weight: 800;
+            font-size: clamp(32px, 3.6vw, 48px);
+            line-height: 1.08;
+            font-weight: 700;
             letter-spacing: -0.03em;
-            color: #ffffff;
+            color: #fff;
         }
 
-        .hero-content p {
+        .hero-center h1 span {
+            background: linear-gradient(95deg, #2dd4bf 0%, #38bdf8 55%, #a5b4fc 100%);
+            -webkit-background-clip: text;
+            background-clip: text;
+            color: transparent;
+        }
+
+        .hero-center p {
             font-size: 15px;
             line-height: 1.65;
-            color: #cbd5e1;
+            color: var(--text-secondary);
         }
 
-        .feature-list {
-            display: flex;
-            flex-direction: column;
-            gap: 14px;
-            margin-top: 8px;
-        }
-
-        .feature-item {
-            display: flex;
-            align-items: flex-start;
-            gap: 12px;
-        }
-
-        .feature-icon {
-            width: 32px;
-            height: 32px;
-            border-radius: 8px;
-            background: rgba(255, 255, 255, 0.08);
-            border: 1px solid rgba(255, 255, 255, 0.1);
+        /* Bespoke Bone Radiograph Visual Card */
+        .xray-showcase {
+            position: relative;
+            background: linear-gradient(160deg, rgba(15, 23, 38, 0.9), rgba(7, 10, 18, 0.96));
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 20px 24px;
             display: flex;
             align-items: center;
-            justify-content: center;
-            color: #7dd3fc;
+            gap: 24px;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 24px 60px -20px rgba(0, 0, 0, 0.7);
+            overflow: hidden;
+        }
+
+        .xray-showcase::after {
+            content: '';
+            position: absolute;
+            left: 0;
+            right: 0;
+            height: 1px;
+            background: linear-gradient(90deg, transparent, rgba(45, 212, 191, 0.7), transparent);
+            animation: scanGlide 4.5s ease-in-out infinite;
+            opacity: 0.75;
+        }
+
+        @keyframes scanGlide {
+            0%, 100% { top: 14%; opacity: 0.25; }
+            50% { top: 86%; opacity: 0.85; }
+        }
+
+        .bone-art {
+            width: 112px;
+            height: 128px;
             flex-shrink: 0;
+            filter: drop-shadow(0 0 16px rgba(56, 189, 248, 0.2));
         }
 
-        .feature-text strong {
-            display: block;
-            font-size: 13.5px;
-            font-weight: 600;
-            color: #f8fafc;
+        .telemetry-chips {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            flex: 1;
         }
 
-        .feature-text span {
-            font-size: 12.5px;
-            color: #94a3b8;
+        .chip-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 8px 12px;
+            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.03);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            font-size: 12px;
         }
+
+        .chip-row span:first-child { color: var(--text-secondary); }
+        .chip-row strong {
+            font-family: var(--font-mono);
+            font-size: 11.5px;
+            color: #5eead4;
+        }
+        .chip-row.sky strong { color: #7dd3fc; }
+        .chip-row.indigo strong { color: #c7d2fe; }
 
         .hero-footer {
-            position: relative;
-            z-index: 1;
             font-size: 12px;
-            color: #64748b;
+            color: var(--text-muted);
             line-height: 1.5;
         }
 
-        /* Right Authentication Panel */
+        /* Right Smoked-Glass Auth Panel */
         .auth-panel {
+            position: relative;
+            z-index: 1;
             display: flex;
             align-items: center;
             justify-content: center;
             padding: 40px 32px;
-            background: var(--bg-page);
         }
 
         .login-card {
             width: 100%;
             max-width: 420px;
             background: var(--surface);
+            backdrop-filter: blur(22px);
+            -webkit-backdrop-filter: blur(22px);
             border: 1px solid var(--border);
-            border-radius: 16px;
+            border-radius: 20px;
             padding: 36px;
-            box-shadow: 0 12px 32px -12px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.03);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.08), 0 30px 70px -20px rgba(0, 0, 0, 0.7);
             display: flex;
             flex-direction: column;
-            gap: 24px;
+            gap: 22px;
         }
 
         .mobile-brand {
@@ -233,33 +252,29 @@
             gap: 10px;
         }
 
-        .mobile-brand .brand-name {
-            color: var(--text-primary);
-        }
-
         .login-header h2 {
             font-family: var(--font-display);
-            font-size: 24px;
+            font-size: 26px;
             font-weight: 700;
-            letter-spacing: -0.02em;
-            color: var(--text-primary);
+            letter-spacing: -0.025em;
+            color: #fff;
         }
 
         .login-header p {
             margin-top: 6px;
-            font-size: 14px;
+            font-size: 13.5px;
             color: var(--text-secondary);
             line-height: 1.5;
         }
 
-        /* Segmented Tab Switcher */
         .tab-switcher {
             display: grid;
             grid-template-columns: 1fr 1fr;
             gap: 4px;
             padding: 4px;
-            background: #f1f5f9;
-            border-radius: 10px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
+            border-radius: 11px;
         }
 
         .tab-btn {
@@ -272,41 +287,38 @@
             font-weight: 600;
             color: var(--text-secondary);
             cursor: pointer;
-            transition: all 0.18s ease;
+            transition: all 0.2s ease;
         }
 
         .tab-btn.active {
-            background: var(--surface);
-            color: var(--text-primary);
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+            background: rgba(255, 255, 255, 0.1);
+            color: #fff;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12);
         }
 
         .auth-block {
             display: none;
             flex-direction: column;
-            gap: 18px;
+            gap: 16px;
             animation: fadeIn 0.25s ease both;
         }
-
-        .auth-block.active {
-            display: flex;
-        }
+        .auth-block.active { display: flex; }
 
         @keyframes fadeIn {
-            from { opacity: 0; transform: translateY(4px); }
+            from { opacity: 0; transform: translateY(5px); }
             to { opacity: 1; transform: translateY(0); }
         }
 
         .input-group {
             display: flex;
             flex-direction: column;
-            gap: 6px;
+            gap: 7px;
         }
 
         .input-group label {
-            font-size: 13px;
+            font-size: 12.5px;
             font-weight: 500;
-            color: var(--text-primary);
+            color: #cbd5e1;
         }
 
         .input-wrapper {
@@ -320,57 +332,51 @@
             left: 13px;
             color: var(--text-muted);
             display: flex;
-            align-items: center;
             pointer-events: none;
         }
 
         .input-field {
             width: 100%;
-            height: 44px;
-            background: var(--surface);
-            border: 1px solid #cbd5e1;
-            border-radius: 10px;
+            height: 45px;
+            background: rgba(8, 12, 20, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            border-radius: 11px;
             padding: 0 14px 0 40px;
             font-family: var(--font-sans);
             font-size: 14px;
-            color: var(--text-primary);
+            color: #f8fafc;
             outline: none;
-            transition: border-color 0.15s ease, box-shadow 0.15s ease;
+            transition: border-color 0.18s ease, box-shadow 0.18s ease;
         }
 
-        .input-field::placeholder {
-            color: var(--text-muted);
-        }
+        .input-field::placeholder { color: #526074; }
 
         .input-field:focus {
-            border-color: var(--border-focus);
-            box-shadow: 0 0 0 3px rgba(2, 132, 199, 0.14);
+            border-color: var(--teal);
+            box-shadow: 0 0 0 3px rgba(45, 212, 191, 0.16);
         }
 
         .btn-login {
             width: 100%;
-            height: 44px;
-            background: var(--primary);
+            height: 46px;
             border: none;
-            border-radius: 10px;
-            color: #ffffff;
-            font-family: var(--font-sans);
-            font-size: 14px;
-            font-weight: 600;
+            border-radius: 11px;
+            background: linear-gradient(135deg, #2dd4bf 0%, #38bdf8 100%);
+            color: #05131a;
+            font-family: var(--font-display);
+            font-size: 14.5px;
+            font-weight: 700;
+            letter-spacing: -0.01em;
             cursor: pointer;
-            transition: background 0.15s ease, transform 0.12s ease, box-shadow 0.15s ease;
-            box-shadow: 0 4px 12px rgba(2, 132, 199, 0.25);
             margin-top: 4px;
+            box-shadow: 0 10px 26px -8px rgba(45, 212, 191, 0.45);
+            transition: transform 0.15s ease, box-shadow 0.2s ease, filter 0.15s ease;
         }
 
         .btn-login:hover {
-            background: var(--primary-hover);
             transform: translateY(-1px);
-            box-shadow: 0 6px 16px rgba(2, 132, 199, 0.3);
-        }
-
-        .btn-login:active {
-            transform: translateY(0);
+            filter: brightness(1.06);
+            box-shadow: 0 14px 32px -8px rgba(45, 212, 191, 0.55);
         }
 
         .auth-switch {
@@ -380,22 +386,20 @@
         }
 
         .auth-switch a {
-            color: var(--primary);
+            color: var(--teal);
             font-weight: 600;
             text-decoration: none;
             cursor: pointer;
         }
 
-        .auth-switch a:hover {
-            text-decoration: underline;
-        }
+        .auth-switch a:hover { text-decoration: underline; }
 
         .error-notification {
-            background: var(--danger-bg);
-            border: 1px solid var(--danger-border);
+            background: var(--coral-bg);
+            border: 1px solid var(--coral-border);
             border-radius: 10px;
             padding: 11px 14px;
-            color: var(--danger);
+            color: #fda4af;
             font-size: 13px;
             line-height: 1.45;
             display: flex;
@@ -403,91 +407,92 @@
             gap: 10px;
         }
 
-        @media (max-width: 900px) {
-            body {
-                grid-template-columns: 1fr;
-            }
-            .hero-panel {
-                display: none;
-            }
-            .mobile-brand {
-                display: flex;
-            }
-            .auth-panel {
-                padding: 24px 16px;
-            }
-            .login-card {
-                padding: 28px 22px;
-            }
+        @media (max-width: 960px) {
+            body { grid-template-columns: 1fr; }
+            .hero-panel { display: none; }
+            .mobile-brand { display: flex; }
+            .auth-panel { padding: 24px 16px; }
+            .login-card { padding: 28px 22px; }
         }
     </style>
 </head>
 <body>
 
-    <!-- Left Brand Panel -->
     <aside class="hero-panel">
         <div class="hero-brand">
             <div class="brand-mark">
-                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>
                 </svg>
             </div>
             <div>
                 <div class="brand-name">OsteoScan AI</div>
-                <div class="brand-tag">Clinical Radiology Suite</div>
+                <div class="brand-tag">RADIOLOGY INTELLIGENCE</div>
             </div>
         </div>
 
-        <div class="hero-content">
-            <div class="hero-pill">
-                <span class="dot"></span>
-                AI-Assisted Bone Radiography
+        <div class="hero-center">
+            <div class="hero-badge">
+                <span class="pulse-dot"></span>
+                Next-Gen Bone Oncology Screening
             </div>
-            <h1>Clearer bone X-ray screening in seconds.</h1>
-            <p>Upload plain bone radiographs to run YOLOv8 classification, inspect explainable Grad-CAM heatmaps, and generate structured bilingual clinical summaries.</p>
+            <h1>See beneath the surface of <span>every bone X-ray.</span></h1>
+            <p>Precision YOLOv8 osteosarcoma classification paired with explainable Grad-CAM heatmaps, interactive DICOM-style viewing, and bilingual clinical AI guidance.</p>
 
-            <div class="feature-list">
-                <div class="feature-item">
-                    <div class="feature-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/></svg>
+            <div class="xray-showcase">
+                <!-- Stylized Femur / Knee Joint Radiograph Illustration -->
+                <svg class="bone-art" viewBox="0 0 120 140" fill="none" xmlns="http://www.w3.org/2000/svg">
+                    <defs>
+                        <linearGradient id="boneGrad" x1="0" y1="0" x2="120" y2="140" gradientUnits="userSpaceOnUse">
+                            <stop offset="0%" stop-color="#e2e8f0" stop-opacity="0.95"/>
+                            <stop offset="50%" stop-color="#94a3b8" stop-opacity="0.65"/>
+                            <stop offset="100%" stop-color="#cbd5e1" stop-opacity="0.85"/>
+                        </linearGradient>
+                        <radialGradient id="hotspot" cx="50%" cy="50%" r="50%">
+                            <stop offset="0%" stop-color="#fb7185" stop-opacity="0.85"/>
+                            <stop offset="45%" stop-color="#fbbf24" stop-opacity="0.45"/>
+                            <stop offset="100%" stop-color="#2dd4bf" stop-opacity="0"/>
+                        </radialGradient>
+                    </defs>
+                    <!-- Upper femur shaft -->
+                    <path d="M51 6 C51 28, 49 48, 43 58 C38 66, 40 76, 49 76 C53 76, 56 73, 60 73 C64 73, 67 76, 71 76 C80 76, 82 66, 77 58 C71 48, 69 28, 69 6" stroke="url(#boneGrad)" stroke-width="2.5" fill="rgba(226,232,240,0.08)" stroke-linecap="round"/>
+                    <!-- Joint gap ring -->
+                    <ellipse cx="60" cy="80" rx="22" ry="4" stroke="rgba(45,212,191,0.35)" stroke-width="1" stroke-dasharray="3 3"/>
+                    <!-- Lower tibia plateau & shaft -->
+                    <path d="M45 85 C39 87, 38 95, 45 99 C50 102, 51 118, 51 134 M75 85 C81 87, 82 95, 75 99 C70 102, 69 118, 69 134" stroke="url(#boneGrad)" stroke-width="2.5" fill="rgba(226,232,240,0.06)" stroke-linecap="round"/>
+                    <!-- Subtle Grad-CAM focus halo -->
+                    <circle cx="67" cy="59" r="21" fill="url(#hotspot)"/>
+                    <circle cx="67" cy="59" r="10" stroke="#fb7185" stroke-width="1" stroke-dasharray="2 2" opacity="0.8"/>
+                    <circle cx="67" cy="59" r="2.5" fill="#fff"/>
+                </svg>
+
+                <div class="telemetry-chips">
+                    <div class="chip-row">
+                        <span>Neural Core</span>
+                        <strong>YOLOv8-Cls</strong>
                     </div>
-                    <div class="feature-text">
-                        <strong>YOLOv8 Classification</strong>
-                        <span>Cancer vs. normal screening with confidence breakdown.</span>
+                    <div class="chip-row sky">
+                        <span>Explainability</span>
+                        <strong>Grad-CAM Live</strong>
                     </div>
-                </div>
-                <div class="feature-item">
-                    <div class="feature-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/></svg>
-                    </div>
-                    <div class="feature-text">
-                        <strong>Grad-CAM Heatmaps</strong>
-                        <span>Visual highlights showing where the model focuses.</span>
-                    </div>
-                </div>
-                <div class="feature-item">
-                    <div class="feature-icon">
-                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><path d="M14 2v6h6"/><path d="M16 13H8"/><path d="M16 17H8"/></svg>
-                    </div>
-                    <div class="feature-text">
-                        <strong>Bilingual Reports & Co-Pilot</strong>
-                        <span>English & Hindi clinical insights with PDF report export.</span>
+                    <div class="chip-row indigo">
+                        <span>Clinical AI</span>
+                        <strong>EN · हिंदी</strong>
                     </div>
                 </div>
             </div>
         </div>
 
         <div class="hero-footer">
-            For educational and research decision-support purposes only. Always confirm findings with a licensed radiologist or oncologist.
+            Research & educational decision-support system · Always cross-check findings with a licensed radiologist or orthopedic oncologist.
         </div>
     </aside>
 
-    <!-- Right Auth Form Panel -->
     <main class="auth-panel">
         <div class="login-card">
             <div class="mobile-brand">
                 <div class="brand-mark">
-                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
                         <path d="M17 10c.7-.7 1.69 0 2.5 0a2.5 2.5 0 1 0 0-5 .5.5 0 0 1-.5-.5 2.5 2.5 0 1 0-5 0c0 .81.7 1.8 0 2.5l-7 7c-.7.7-1.69 0-2.5 0a2.5 2.5 0 0 0 0 5c.28 0 .5.22.5.5a2.5 2.5 0 1 0 5 0c0-.81-.7-1.8 0-2.5Z"/>
                     </svg>
                 </div>
@@ -496,7 +501,7 @@
 
             <div class="login-header">
                 <h2 id="portalTitle">Welcome back</h2>
-                <p id="portalSubText">Sign in to access your bone radiography diagnostic workspace.</p>
+                <p id="portalSubText">Sign in to open your bone radiology workstation.</p>
             </div>
 
             <div class="tab-switcher" role="tablist">
@@ -508,12 +513,12 @@
             <div class="auth-block" id="signInBlock">
                 {% if error %}
                 <div class="error-notification">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                     <div>{{ error }}</div>
                 </div>
                 {% endif %}
 
-                <form action="/login" method="POST" style="display: flex; flex-direction: column; gap: 16px;">
+                <form action="/login" method="POST" style="display: flex; flex-direction: column; gap: 15px;">
                     <div class="input-group">
                         <label for="loginUsername">Email or name</label>
                         <div class="input-wrapper">
@@ -530,15 +535,15 @@
                             <span class="input-icon">
                                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                             </span>
-                            <input type="password" class="input-field" name="password" id="loginPassword" placeholder="Enter your password" required autocomplete="current-password"/>
+                            <input type="password" class="input-field" name="password" id="loginPassword" placeholder="••••••••" required autocomplete="current-password"/>
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-login">Sign In</button>
+                    <button type="submit" class="btn-login">Open Workstation →</button>
                 </form>
 
                 <div class="auth-switch">
-                    New to OsteoScan AI? <a onclick="toggleTab('register')">Create an account</a>
+                    New here? <a onclick="toggleTab('register')">Create a clinician account</a>
                 </div>
             </div>
 
@@ -546,12 +551,12 @@
             <div class="auth-block" id="signUpBlock">
                 {% if register_error %}
                 <div class="error-notification">
-                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink:0;"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>
                     <div>{{ register_error }}</div>
                 </div>
                 {% endif %}
 
-                <form action="/register" method="POST" style="display: flex; flex-direction: column; gap: 16px;">
+                <form action="/register" method="POST" style="display: flex; flex-direction: column; gap: 15px;">
                     <div class="input-group">
                         <label for="regName">Full name</label>
                         <div class="input-wrapper">
@@ -582,11 +587,11 @@
                         </div>
                     </div>
 
-                    <button type="submit" class="btn-login">Create Account</button>
+                    <button type="submit" class="btn-login">Create Account →</button>
                 </form>
 
                 <div class="auth-switch">
-                    Already have an account? <a onclick="toggleTab('login')">Sign in</a>
+                    Already registered? <a onclick="toggleTab('login')">Sign in</a>
                 </div>
             </div>
         </div>
@@ -606,15 +611,15 @@
                 signUpBlock.classList.add('active');
                 tabLogin.classList.remove('active');
                 tabRegister.classList.add('active');
-                portalTitle.textContent = "Create your account";
-                portalSubText.textContent = "Set up a clinician profile to analyze scans and save case notes.";
+                portalTitle.textContent = "Create your profile";
+                portalSubText.textContent = "Start analyzing bone X-rays with AI & Grad-CAM.";
             } else {
                 signUpBlock.classList.remove('active');
                 signInBlock.classList.add('active');
                 tabRegister.classList.remove('active');
                 tabLogin.classList.add('active');
                 portalTitle.textContent = "Welcome back";
-                portalSubText.textContent = "Sign in to access your bone radiography diagnostic workspace.";
+                portalSubText.textContent = "Sign in to open your bone radiology workstation.";
             }
         }
 

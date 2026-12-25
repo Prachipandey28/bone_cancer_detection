@@ -7,44 +7,57 @@
 
     <link rel="preconnect" href="https://fonts.googleapis.com"/>
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;600&family=Plus+Jakarta+Sans:wght@600;700&display=swap" rel="stylesheet"/>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Space+Grotesk:wght@500;600;700&display=swap" rel="stylesheet"/>
 
     <style>
         :root {
-            --bg-page: #f8fafc;
-            --surface: #ffffff;
-            --pacs-bg: #0b1120;
-            --border: #e2e8f0;
-            --primary: #0284c7;
-            --primary-hover: #0369a1;
-            --emerald: #059669;
-            --emerald-bg: #ecfdf5;
-            --emerald-border: #a7f3d0;
-            --rose: #dc2626;
-            --rose-bg: #fef2f2;
-            --rose-border: #fecaca;
-            --amber: #d97706;
-            --amber-bg: #fffbeb;
-            --text-primary: #0f172a;
-            --text-secondary: #475569;
-            --text-muted: #94a3b8;
-            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --font-display: 'Plus Jakarta Sans', 'Inter', sans-serif;
+            --bg-obsidian: #080b12;
+            --surface: rgba(16, 22, 34, 0.76);
+            --surface-soft: rgba(255, 255, 255, 0.035);
+            --lightbox: #04060a;
+            --border: rgba(255, 255, 255, 0.08);
+            --teal: #2dd4bf;
+            --sky: #38bdf8;
+            --mint: #34d399;
+            --mint-bg: rgba(52, 211, 153, 0.1);
+            --mint-border: rgba(52, 211, 153, 0.28);
+            --coral: #fb7185;
+            --coral-bg: rgba(251, 113, 133, 0.1);
+            --coral-border: rgba(251, 113, 133, 0.3);
+            --amber: #fbbf24;
+            --text-primary: #f4f6fa;
+            --text-secondary: #9aa4b6;
+            --text-muted: #647084;
+            --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            --font-display: 'Space Grotesk', 'Inter', sans-serif;
             --font-mono: 'JetBrains Mono', ui-monospace, monospace;
         }
 
         * { box-sizing: border-box; margin: 0; padding: 0; }
 
         body {
-            background: var(--bg-page);
+            background: var(--bg-obsidian);
             color: var(--text-primary);
             font-family: var(--font-sans);
             min-height: 100vh;
-            -webkit-font-smoothing: antialiased;
+            position: relative;
+        }
+
+        body::before {
+            content: '';
+            position: fixed;
+            inset: 0;
+            background:
+                radial-gradient(600px circle at 15% 15%, rgba(45, 212, 191, 0.11), transparent 60%),
+                radial-gradient(540px circle at 85% 80%, rgba(99, 102, 241, 0.1), transparent 60%);
+            pointer-events: none;
+            z-index: 0;
         }
 
         .container {
-            max-width: 1240px;
+            position: relative;
+            z-index: 1;
+            max-width: 1260px;
             margin: 0 auto;
             padding: 24px 24px 48px;
             display: flex;
@@ -61,10 +74,11 @@
             font-weight: 500;
             color: var(--text-secondary);
             text-decoration: none;
-            transition: color 0.15s ease;
+            padding: 6px 10px;
+            border-radius: 8px;
+            transition: all 0.15s ease;
         }
-
-        .back-link:hover { color: var(--primary); }
+        .back-link:hover { color: #fff; background: rgba(255, 255, 255, 0.06); }
 
         header {
             display: flex;
@@ -73,49 +87,43 @@
             gap: 16px;
             flex-wrap: wrap;
             background: var(--surface);
+            backdrop-filter: blur(20px);
             border: 1px solid var(--border);
-            border-radius: 14px;
+            border-radius: 16px;
             padding: 16px 22px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
         }
 
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 14px;
-        }
+        .brand { display: flex; align-items: center; gap: 14px; }
 
         .brand-logo {
-            width: 40px;
-            height: 40px;
-            border-radius: 10px;
-            background: linear-gradient(135deg, #0ea5e9, #0d9488);
+            width: 42px;
+            height: 42px;
+            border-radius: 12px;
+            background: linear-gradient(135deg, #2dd4bf, #38bdf8);
             display: flex;
             align-items: center;
             justify-content: center;
-            color: #fff;
-            flex-shrink: 0;
+            color: #05131a;
+            box-shadow: 0 6px 20px rgba(45, 212, 191, 0.3);
         }
 
         .brand-text h1 {
             font-family: var(--font-display);
-            font-size: 18px;
+            font-size: 19px;
             font-weight: 700;
-            color: var(--text-primary);
             letter-spacing: -0.02em;
+            color: #fff;
         }
 
-        .brand-text p {
-            font-size: 12.5px;
-            color: var(--text-secondary);
-            margin-top: 2px;
-        }
+        .brand-text p { font-size: 12.5px; color: var(--text-secondary); margin-top: 2px; }
 
         .view-controls {
             display: inline-flex;
-            background: #f1f5f9;
+            background: rgba(255, 255, 255, 0.04);
+            border: 1px solid var(--border);
             padding: 3px;
-            border-radius: 9px;
+            border-radius: 10px;
             gap: 2px;
         }
 
@@ -125,7 +133,6 @@
             color: var(--text-secondary);
             padding: 6px 14px;
             border-radius: 7px;
-            font-family: var(--font-sans);
             font-size: 12px;
             font-weight: 600;
             cursor: pointer;
@@ -133,9 +140,8 @@
         }
 
         .btn-toggle.active {
-            background: var(--surface);
-            color: var(--text-primary);
-            box-shadow: 0 1px 2px rgba(15, 23, 42, 0.1);
+            background: rgba(45, 212, 191, 0.16);
+            color: #5eead4;
         }
 
         .workspace-grid {
@@ -151,10 +157,11 @@
 
         .card {
             background: var(--surface);
+            backdrop-filter: blur(20px);
             border: 1px solid var(--border);
-            border-radius: 14px;
+            border-radius: 18px;
             padding: 22px;
-            box-shadow: 0 1px 3px rgba(15, 23, 42, 0.04);
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06), 0 20px 50px -24px rgba(0, 0, 0, 0.65);
             display: flex;
             flex-direction: column;
             gap: 18px;
@@ -168,54 +175,46 @@
             border-bottom: 1px solid var(--border);
         }
 
-        .card-title {
-            font-family: var(--font-display);
-            font-size: 15px;
-            font-weight: 700;
-            color: var(--text-primary);
-        }
-
+        .card-title { font-family: var(--font-display); font-size: 15px; font-weight: 700; color: #fff; }
         .card-subtitle {
             font-family: var(--font-mono);
-            font-size: 11px;
+            font-size: 10.5px;
             font-weight: 600;
             color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.06em;
         }
 
         .visualizer-viewport {
-            background: var(--pacs-bg);
-            border-radius: 12px;
+            background: var(--lightbox);
+            border: 1px solid rgba(255, 255, 255, 0.06);
+            border-radius: 14px;
             overflow: hidden;
             min-height: 360px;
             max-height: 480px;
             display: flex;
             align-items: center;
             justify-content: center;
-            padding: 16px;
+            padding: 18px;
+            box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.7);
         }
 
         .viewport-image {
             max-width: 100%;
-            max-height: 448px;
+            max-height: 444px;
             object-fit: contain;
-            border-radius: 6px;
+            border-radius: 8px;
             display: block;
         }
 
-        .action-bar {
-            display: flex;
-            justify-content: center;
-            gap: 8px;
-        }
+        .action-bar { display: flex; justify-content: center; gap: 10px; }
 
         .btn {
             font-family: var(--font-sans);
             font-size: 13px;
             font-weight: 600;
             padding: 9px 16px;
-            border-radius: 9px;
+            border-radius: 10px;
             cursor: pointer;
             transition: all 0.15s ease;
             display: inline-flex;
@@ -225,44 +224,34 @@
         }
 
         .btn-outline {
-            background: var(--surface);
-            border: 1px solid #cbd5e1;
+            background: var(--surface-soft);
+            border: 1px solid var(--border);
             color: var(--text-secondary);
         }
-
-        .btn-outline:hover {
-            border-color: var(--primary);
-            color: var(--primary);
-        }
-
+        .btn-outline:hover { color: #fff; border-color: rgba(255, 255, 255, 0.2); }
         .btn-outline.active {
-            background: #e0f2fe;
-            border-color: var(--primary);
-            color: var(--primary);
+            background: rgba(45, 212, 191, 0.15);
+            border-color: rgba(45, 212, 191, 0.45);
+            color: #5eead4;
         }
 
         .btn-primary {
-            background: var(--primary);
-            border: 1px solid var(--primary);
-            color: #fff;
+            background: linear-gradient(135deg, #2dd4bf, #38bdf8);
+            border: none;
+            color: #05131a;
             width: 100%;
-            box-shadow: 0 2px 8px rgba(2, 132, 199, 0.2);
+            font-family: var(--font-display);
+            font-weight: 700;
+            box-shadow: 0 8px 22px -8px rgba(45, 212, 191, 0.45);
         }
+        .btn-primary:hover { filter: brightness(1.06); transform: translateY(-1px); }
 
-        .btn-primary:hover {
-            background: var(--primary-hover);
-        }
-
-        .meta-grid {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 12px;
-        }
+        .meta-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
 
         .meta-item {
-            background: #f8fafc;
+            background: var(--surface-soft);
             border: 1px solid var(--border);
-            border-radius: 10px;
+            border-radius: 11px;
             padding: 12px 14px;
             display: flex;
             flex-direction: column;
@@ -270,79 +259,56 @@
         }
 
         .meta-label {
-            font-size: 11px;
-            font-weight: 500;
+            font-size: 10.5px;
+            font-weight: 600;
             color: var(--text-muted);
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.05em;
         }
 
-        .meta-value {
-            font-size: 13.5px;
-            color: var(--text-primary);
-            font-weight: 600;
-        }
+        .meta-value { font-size: 13.5px; color: #fff; font-weight: 600; }
 
         .verdict-banner {
             padding: 16px;
-            border-radius: 12px;
+            border-radius: 13px;
             display: flex;
             align-items: flex-start;
             gap: 12px;
         }
 
         .verdict-banner.cancer {
-            background: var(--rose-bg);
-            border: 1px solid var(--rose-border);
-            color: var(--rose);
+            background: linear-gradient(135deg, rgba(251, 113, 133, 0.16), rgba(249, 115, 22, 0.08));
+            border: 1px solid var(--coral-border);
+            color: #fda4af;
         }
 
         .verdict-banner.normal {
-            background: var(--emerald-bg);
-            border: 1px solid var(--emerald-border);
-            color: var(--emerald);
+            background: linear-gradient(135deg, rgba(52, 211, 153, 0.16), rgba(45, 212, 191, 0.08));
+            border: 1px solid var(--mint-border);
+            color: #6ee7b7;
         }
 
-        .verdict-headline {
-            font-family: var(--font-display);
-            font-size: 14px;
-            font-weight: 700;
-            letter-spacing: -0.01em;
-        }
-
-        .verdict-desc {
-            font-size: 12.5px;
-            color: var(--text-secondary);
-            margin-top: 3px;
-        }
+        .verdict-headline { font-family: var(--font-display); font-size: 14.5px; font-weight: 700; color: #fff; }
+        .verdict-desc { font-size: 12.5px; color: var(--text-secondary); margin-top: 3px; }
 
         .seg-block {
-            background: #f8fafc;
+            background: var(--surface-soft);
             border: 1px solid var(--border);
-            border-radius: 10px;
-            padding: 14px 16px;
+            border-radius: 12px;
+            padding: 15px 16px;
         }
 
         .gemini-sec-title {
-            font-size: 12px;
+            font-size: 11px;
             font-weight: 700;
             text-transform: uppercase;
-            letter-spacing: 0.04em;
+            letter-spacing: 0.06em;
             margin-bottom: 8px;
         }
 
-        #geminiObsText {
-            font-size: 13.5px;
-            line-height: 1.6;
-            color: var(--text-primary);
-        }
+        #geminiObsText { font-size: 13.5px; line-height: 1.6; color: #e2e8f0; }
 
-        .bullet-list {
-            list-style: none;
-            display: flex;
-            flex-direction: column;
-            gap: 8px;
-        }
+        .bullet-list { list-style: none; display: flex; flex-direction: column; gap: 8px; }
 
         .gemini-bullet {
             position: relative;
@@ -360,16 +326,18 @@
             width: 6px;
             height: 6px;
             border-radius: 50%;
-            background: var(--primary);
+            background: var(--teal);
         }
 
         .gemini-bullet.precaution::before { background: var(--amber); }
-        .gemini-bullet.recommendation::before { background: var(--emerald); }
+        .gemini-bullet.recommendation::before { background: var(--mint); }
 
         @media print {
-            body { background: #fff; }
-            .back-link, .view-controls, .action-bar, .btn-primary { display: none !important; }
-            .card { box-shadow: none; break-inside: avoid; }
+            body { background: #fff !important; color: #0f172a !important; }
+            body::before, .back-link, .view-controls, .action-bar, .btn-primary { display: none !important; }
+            header, .card, .seg-block, .meta-item { background: #fff !important; border-color: #cbd5e1 !important; box-shadow: none !important; color: #0f172a !important; }
+            .brand-text h1, .card-title, .meta-value, .verdict-headline, #geminiObsText { color: #0f172a !important; }
+            .gemini-bullet, .verdict-desc, .brand-text p { color: #334155 !important; }
         }
     </style>
 </head>
@@ -377,17 +345,17 @@
 <div class="container">
     <a href="/" class="back-link">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m15 18-6-6 6-6"/></svg>
-        Back to Dashboard
+        Back to Workstation
     </a>
 
     <header>
         <div class="brand">
             <div class="brand-logo">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/></svg>
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2a10 10 0 1 0 10 10 4 4 0 0 1-5-5 4 4 0 0 1-5-5"/></svg>
             </div>
             <div class="brand-text">
                 <h1>Clinical Insights Report</h1>
-                <p>Case <span style="font-family:var(--font-mono);font-weight:600;">{{ record.case_id }}</span> · Bilingual AI-Assisted Review</p>
+                <p>Case <span style="font-family:var(--font-mono);color:#5eead4;">{{ record.case_id }}</span> · Bilingual AI-Assisted Review</p>
             </div>
         </div>
 
@@ -400,8 +368,8 @@
     <div class="workspace-grid">
         <div class="card">
             <div class="card-header">
-                <div class="card-title">Radiograph Viewer</div>
-                <div class="card-subtitle">PACS View</div>
+                <div class="card-title">Radiograph Lightbox</div>
+                <div class="card-subtitle">DICOM VIEW</div>
             </div>
 
             <div class="visualizer-viewport">
@@ -421,7 +389,7 @@
                     <span class="meta-value">{{ record.patient_name }}</span>
                 </div>
                 <div class="meta-item">
-                    <span class="meta-label">Age / Gender</span>
+                    <span class="meta-label">Age / Sex</span>
                     <span class="meta-value">{{ record.patient_age }}</span>
                 </div>
                 <div class="meta-item">
@@ -438,12 +406,12 @@
         <div class="card">
             <div class="card-header">
                 <div class="card-title">Gemini Clinical Summary</div>
-                <div class="card-subtitle" id="geminiModeText">ONLINE</div>
+                <div class="card-subtitle" id="geminiModeText">LIVE AI</div>
             </div>
 
             {% set is_cancer = record.prediction.lower() == 'cancer' %}
             <div class="verdict-banner {% if is_cancer %}cancer{% else %}normal{% endif %}">
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" style="flex-shrink:0;margin-top:2px;">
                     {% if is_cancer %}
                     <path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3Z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/>
                     {% else %}
@@ -457,7 +425,7 @@
             </div>
 
             <div class="seg-block">
-                <h5 class="gemini-sec-title" style="color: var(--primary);">Medical Observations</h5>
+                <h5 class="gemini-sec-title" style="color: var(--teal);">Medical Observations</h5>
                 <p id="geminiObsText"></p>
             </div>
 
@@ -467,7 +435,7 @@
             </div>
 
             <div class="seg-block">
-                <h5 class="gemini-sec-title" style="color: var(--emerald);">Clinical Recommendations</h5>
+                <h5 class="gemini-sec-title" style="color: var(--mint);">Clinical Recommendations</h5>
                 <ul id="geminiRecList" class="bullet-list"></ul>
             </div>
 
@@ -518,8 +486,8 @@
             dataBlock = activeLanguage === 'hi' ? rawInsights.hi : rawInsights.en;
         }
 
-        geminiModeText.textContent = rawInsights.simulated ? "SIMULATION MODE" : "LIVE AI";
-        geminiModeText.style.color = rawInsights.simulated ? "var(--amber)" : "var(--emerald)";
+        geminiModeText.textContent = rawInsights.simulated ? "DEMO MODE" : "LIVE AI";
+        geminiModeText.style.color = rawInsights.simulated ? "var(--amber)" : "var(--mint)";
 
         geminiObsText.textContent = dataBlock.observations || '';
 
@@ -542,10 +510,8 @@
 
     function toggleLanguage(lang) {
         activeLanguage = lang;
-        const btnEN = document.getElementById('btnLangEN');
-        const btnHI = document.getElementById('btnLangHI');
-        btnEN.classList.toggle('active', lang === 'en');
-        btnHI.classList.toggle('active', lang === 'hi');
+        document.getElementById('btnLangEN').classList.toggle('active', lang === 'en');
+        document.getElementById('btnLangHI').classList.toggle('active', lang === 'hi');
         renderMultilingualInsights();
     }
 
